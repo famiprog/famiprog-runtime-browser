@@ -1,0 +1,17 @@
+{
+    // Type-checking / editor only: the SW transpiles in the browser, Playwright transpiles the tests
+    "compilerOptions": {
+        "target": "ES2022",
+        "lib": ["ES2023", "DOM"],
+        "module": "preserve",
+        "moduleResolution": "bundler",
+        "jsx": "react-jsx",
+        "allowImportingTsExtensions": true,
+        "noEmit": true,
+        "strict": true,
+        // the dummy annotations (`src/featurebookTs/dummyTadAnnotations.ts`) are legacy decorators
+        "experimentalDecorators": true,
+        "skipLibCheck": true
+    },
+    "include": ["src", "demo", "test", "playwright.config.ts"]
+}

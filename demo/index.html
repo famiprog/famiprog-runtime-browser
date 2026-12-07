@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>famiprog-runtime-browser demo</title>
+</head>
+
+<body>
+    <div id="root"></div>
+    <script type="importmap">
+        {
+            "imports": {
+                "react": "https://esm.sh/react@19",
+                "react/": "https://esm.sh/react@19/",
+                "react-dom": "https://esm.sh/react-dom@19",
+                "react-dom/": "https://esm.sh/react-dom@19/"
+            }
+        }
+    </script>
+    <script type="module">
+        const { ensureSwInstalledAndRun } = await import("../src/serviceWorker/serviceWorkerBoot.js");
+        await ensureSwInstalledAndRun(() => import("./App.tsx"));
+    </script>
+</body>
+
+</html>

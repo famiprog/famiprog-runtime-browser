@@ -1,0 +1,22 @@
+{
+  "name": "@famiprog/famiprog-runtime-browser",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "packageManager": "yarn@1.22.22",
+  "scripts": {
+    "serve": "http-server . -c-1 -p 5180",
+    "demo": "yarn serve -o /demo/",
+    "test": "playwright test",
+    "prepare": "husky",
+    "generate-featurebook-ts": "generate-featurebook-ts src/featurebookTs/root.ts"
+  },
+  "devDependencies": {
+    "@famiprog-foundation/featurebook": "^0.5.1",
+    "@playwright/test": "^1.65.2",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "http-server": "^14.1.1",
+    "husky": "^9.1.7"
+  }
+}
