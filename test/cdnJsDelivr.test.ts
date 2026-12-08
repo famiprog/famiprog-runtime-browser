@@ -1,0 +1,66 @@
+// Via bundleVendor(), w/ a fake jsDelivr (CDN + data API).
+import { expect, test } from "@playwright/test";
+import * as esbuild from "esbuild-wasm";
+import { bundleVendor } from "../src/esbuildWasm/bundleVendor.ts";
+import { jsDelivrCdn } from "../src/esbuildWasm/cdnJsDelivr.ts";
+import { ESW_EsbuildWasmTad } from "../src/featurebookTs/ESW_EsbuildWasmTad";
+import { countEvaluation, evaluations, fakeCdn, paths, text, writeBundle } from "./fakeCdn";
+
+export let test_jsDelivrCdn_moduleUrl: any;
+export let test_jsDelivrCdn_moduleUrl_no_version: any;
+export let test_jsDelivrCdn_assetUrl: any;
+
+const JSD = "https://cdn.jsdelivr.test";
+const JSD_DATA = "https://data.jsdelivr.test";
+
+test.afterAll(() => esbuild.stop());
+
+test.describe("cdnJsDelivr", () => {
+
+    test_jsDelivrCdn_moduleUrl = test("jsDelivrCdn().moduleUrl(): ranges resolved to exact versions => no duplicates", async () => {
+        new ESW_EsbuildWasmTad().feature_CDN_providers();
+        const key = "__evaluations_jsDelivr_b";
+        // as jsDelivr does: `a` imports `b` by exact version; the range URL `b@^2` is served too (w/o redirect)
+        const cdn = fakeCdn({
+            [`${JSD_DATA}/v1/packages/npm/a/resolved?specifier=%5E1`]: `{ "version": "1.2.0" }`,
+            [`${JSD_DATA}/v1/packages/npm/b/resolved?specifier=%5E2`]: `{ "version": "2.0.0" }`,
+            [`${JSD}/npm/a@1.2.0/+esm`]: `import { b } from "/npm/b@2.0.0/+esm"; export const a = () => "a+" + b();`,
+            [`${JSD}/npm/b@2.0.0/+esm`]: `${countEvaluation(key)} export const b = () => "b";`,
+            [`${JSD}/npm/b@^2/+esm`]: `${countEvaluation(key)} export const b = () => "b";`,
+        });
+
+        const result = await bundleVendor({ esbuild, cdn: jsDelivrCdn({ versions: { a: "^1", b: "^2" }, origin: JSD, dataOrigin: JSD_DATA }), specifiers: ["a", "b"], fetch: cdn.fetch });
+
+        expect(cdn.fetched).toContain(`${JSD}/npm/a@1.2.0/+esm`);
+        expect(cdn.fetched.filter(u => u.startsWith(JSD) && u.includes("@^"))).toEqual([]);
+        // `b`: entry + imported by `a` => bundled once
+        const importBundle = writeBundle(result);
+        expect((await importBundle("a.js")).a()).toBe("a+b");
+        expect((await importBundle("b.js")).b()).toBe("b");
+        expect(evaluations(key)).toBe(1);
+        expect(result.duplicates).toEqual([]);
+    });
+
+    test_jsDelivrCdn_moduleUrl_no_version = test("jsDelivrCdn().moduleUrl(): no matching version => error", async () => {
+        new ESW_EsbuildWasmTad().feature_CDN_providers();
+        const cdn = fakeCdn({ [`${JSD_DATA}/v1/packages/npm/a/resolved?specifier=%5E9`]: `{ "version": null }` });
+
+        await expect(bundleVendor({ esbuild, cdn: jsDelivrCdn({ versions: { a: "^9" }, origin: JSD, dataOrigin: JSD_DATA }), specifiers: ["a"], fetch: cdn.fetch }))
+            .rejects.toThrow(`jsDelivr: no version of "a" matches "^9"`);
+    });
+
+    test_jsDelivrCdn_assetUrl = test("jsDelivrCdn().assetUrl(): scoped package, copied as is", async () => {
+        new ESW_EsbuildWasmTad().feature_CDN_providers();
+        const css = `.ui { color: red }`;
+        const cdn = fakeCdn({
+            [`${JSD_DATA}/v1/packages/npm/@s/ui/resolved?specifier=%5E1`]: `{ "version": "1.0.0" }`,
+            [`${JSD}/npm/@s/ui@1.0.0/+esm`]: `export const ui = 1;`,
+            [`${JSD}/npm/@s/ui@1.0.0/styles.css`]: css,
+        });
+
+        const result = await bundleVendor({ esbuild, cdn: jsDelivrCdn({ versions: { "@s/ui": "^1" }, origin: JSD, dataOrigin: JSD_DATA }), specifiers: ["@s/ui"], assets: ["@s/ui/styles.css"], fetch: cdn.fetch });
+
+        expect(paths(result)).toEqual(["@s/ui.js", "@s/ui/styles.css"]);
+        expect(text(result, "@s/ui/styles.css")).toBe(css);
+    });
+});

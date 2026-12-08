@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>famiprog-runtime-browser demo (vendor bundle: in browser + cache)</title>
+    <!--
+        Same as index.html, but the libs come from a vendor bundle built IN THE BROWSER (esbuild-wasm, crawled from esm.sh;
+        input: ./package.json), on the 1st start or when the input changes. Kept in the Cache API and served by the SW
+        under ./vendor-bundle-browser/ (nothing on disk). The import map is generated, stored in localStorage, and inserted
+        at page load (=> 1 reload when the bundle is new/changed). Force a rebundle: ?rebundle
+    -->
+</head>
+
+<body>
+    <div id="root"></div>
+    <!-- Classic script, before any module: inserts the import map of the bundle (stored at the previous visit) -->
+    <script src="../src/esbuildWasm/vendorImportMap.js"></script>
+    <script type="module">
+        const { ensureSwInstalledAndDepsBundledAndRun } = await import("../src/serviceWorker/serviceWorkerBoot.js");
+        await ensureSwInstalledAndDepsBundledAndRun({ packageJsonUrl: "./package.json", app: () => import("./App.tsx") });
+    </script>
+</body>
+
+</html>

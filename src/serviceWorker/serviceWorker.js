@@ -1,19 +1,35 @@
 import init, { transform } from 'https://esm.sh/@swc/wasm-web';
 
-console.log("famiprog-runtime-tsrb/serviceWorker.js v2");
-
 // Initialize SWC WASM once; all intercept calls await this promise.
 const swcReady = init();
 
+// The vendor bundle built in the browser is kept in this cache, and served under a virtual dir w/ this name (nothing on disk).
+// Must match src/esbuildWasm/vendorBundleCache.ts.
+export const VENDOR_CACHE_NAME = 'vendor-bundle-browser';
+export const VENDOR_DIR = 'vendor-bundle-browser';
+
 export function run() {
+    // A new version (the browser detected a change in sw.js or its imports) takes over at once. W/o this, it would wait
+    // until all the tabs that use the old one are closed (a reload is not enough) => the old version would keep serving.
+    // Then the pages reload (see serviceWorkerBoot.js, "controllerchange").
+    self.addEventListener('install', () => self.skipWaiting());
+    self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
     self.addEventListener('fetch', handleFetch);
 }
 
 function handleFetch(event) {
     const url = new URL(event.request.url);
-    if (shouldIntercept(url.pathname)) {
+    if (url.origin === self.location.origin && url.pathname.includes(`/${VENDOR_DIR}/`)) {
+        event.respondWith(respondFromVendorCache(event.request, url));
+    } else if (shouldIntercept(url.pathname)) {
         event.respondWith(interceptTs(event.request, url));
     }
+}
+
+async function respondFromVendorCache(request, url) {
+    const cache = await caches.open(VENDOR_CACHE_NAME);
+    return await cache.match(request, { ignoreSearch: true })
+        ?? new Response(`Not in cache "${VENDOR_CACHE_NAME}": ${url.pathname}`, { status: 404 });
 }
 
 /**

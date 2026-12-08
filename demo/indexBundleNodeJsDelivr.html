@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>famiprog-runtime-browser demo (vendor bundle: jsDelivr)</title>
+    <!-- Same as index.html, but the libs come from ./vendor-bundle-jsDelivr, not from a CDN.
+         Generate it w/ `yarn bundle-vendor-demo` (in Node, w/ esbuild-wasm; crawled from jsDelivr; input: ./package.json) -->
+</head>
+
+<body>
+    <div id="root"></div>
+    <script type="importmap">
+        {
+            "imports": {
+                "react": "./vendor-bundle-jsDelivr/react.js",
+                "react/jsx-runtime": "./vendor-bundle-jsDelivr/react/jsx-runtime.js",
+                "react-dom": "./vendor-bundle-jsDelivr/react-dom.js",
+                "react-dom/client": "./vendor-bundle-jsDelivr/react-dom/client.js"
+            }
+        }
+    </script>
+    <script type="module">
+        const { ensureSwInstalledAndRun } = await import("../src/serviceWorker/serviceWorkerBoot.js");
+        await ensureSwInstalledAndRun(() => import("./App.tsx"));
+    </script>
+</body>
+
+</html>

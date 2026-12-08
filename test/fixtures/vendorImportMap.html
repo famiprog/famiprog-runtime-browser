@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8" />
+    <title></title>
+</head>
+
+<body>
+    <!-- For test/vendorImportMap.test.ts. No SW: only the import map logic. "extra" overrides "both" from the stored map -->
+    <script type="importmap-extra">
+        {
+            "imports": {
+                "extra": "data:text/javascript,export default 'extra'",
+                "both": "data:text/javascript,export default 'both from extra'"
+            }
+        }
+    </script>
+    <script src="../../src/esbuildWasm/vendorImportMap.js"></script>
+    <script type="module">
+        const results = {};
+        for (const spec of ["stored", "extra", "both"]) {
+            try {
+                results[spec] = (await import(spec)).default;
+            } catch (e) {
+                results[spec] = "ERROR";
+            }
+        }
+        window.results = results;
+    </script>
+</body>
+
+</html>

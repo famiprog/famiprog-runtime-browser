@@ -1,19 +1,9 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { SW_ServiceWorkerTad } from "../src/featurebookTs/SW_ServiceWorkerTad";
+import { expectHelloWorld, firstPageErrorOf } from "./testUtils";
 
 export let test_feature_TR_transpile_TS_and_TSX: any;
-
-/**
- * Waits until the page shows "Hello world!". Fails fast on the 1st error in the page, e.g. a `.tsx` not transpiled => "Failed to fetch
- * dynamically imported module" (the browser refuses the MIME type of the original file). W/o this, we'd wait for the timeout.
- */
-async function expectHelloWorld(page: Page, firstPageError: Promise<never>) {
-    // generous timeout: SWC WASM and React are downloaded from esm.sh
-    await Promise.race([
-        expect(page.getByTestId("hello")).toHaveText("Hello world!", { timeout: 30_000 }),
-        firstPageError,
-    ]);
-}
+export let test_feature_BOOT_stale_SW: any;
 
 test.describe("SW_ServiceWorker", () => {
 
@@ -33,15 +23,14 @@ test.describe("SW_ServiceWorker", () => {
      * * THEN5 the page shows "Hello world!" again
      * * THEN6 (BOOT) w/o an additional reload: only the navigation of WHEN5
      */
-    test_feature_TR_transpile_TS_and_TSX = test("feature_TR_transpile_TS_and_TSX", async ({ page }) => {
+    test_feature_TR_transpile_TS_and_TSX = test("feature_TR_transpile_TS_and_TSX", { tag: "@webkit" }, async ({ page }) => {
         new SW_ServiceWorkerTad().feature_TR_transpile_TS_and_TSX();
         new SW_ServiceWorkerTad().feature_BOOT();
         const consoleMessages: string[] = [];
         page.on("console", msg => consoleMessages.push(msg.text()));
         let navigations = 0;
         page.on("framenavigated", frame => { if (frame === page.mainFrame()) navigations++; });
-        const firstPageError = new Promise<never>((_, reject) => page.on("pageerror", reject));
-        firstPageError.catch(() => { /* reported by `expectHelloWorld()`; avoids "unhandled rejection" if there is no error */ });
+        const firstPageError = firstPageErrorOf(page);
 
         // WHEN1
         await page.goto("/demo/");
@@ -71,5 +60,42 @@ test.describe("SW_ServiceWorker", () => {
         await expectHelloWorld(page, firstPageError);
         // THEN6
         expect(navigations).toBe(3);
+    });
+
+    /**
+     * ## GWT
+     *
+     * * GIVEN `demo/`, and an old version of its SW: it doesn't transpile, and doesn't take over (no `skipWaiting()`)
+     *   (served instead of `demo/sw.js` by the test). The page was opened => the old SW was installed and controls the page
+     *   => `App.tsx` doesn't run (not transpiled)
+     * * WHEN `demo/sw.js` is the current version again (as after a deploy), and the page is reloaded
+     * * THEN1 the browser detects the change (the page is still served by the old SW), installs the new version, which takes
+     *   over at once => the page reloads by itself: "new SW version => reload" (2 navigations: the reload + this one)
+     * * THEN2 the page shows "Hello world!" => served by the new version (it transpiles); the user did nothing
+     */
+    test_feature_BOOT_stale_SW = test("feature_BOOT: stale SW => the new version takes over, the page reloads", { tag: "@webkit" }, async ({ page, context }) => {
+        new SW_ServiceWorkerTad().feature_BOOT();
+        const consoleMessages: string[] = [];
+        page.on("console", msg => consoleMessages.push(msg.text()));
+        let navigations = 0;
+        page.on("framenavigated", frame => { if (frame === page.mainFrame()) navigations++; });
+        const OLD_SW = "// old version: no fetch handler (=> no transpiling), no skipWaiting()\nconsole.log('old SW');";
+        await context.route("**/demo/sw.js", route => route.fulfill({ contentType: "application/javascript", body: OLD_SW }));
+        // GIVEN
+        await page.goto("/demo/");
+        await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+        await expect(page.getByTestId("hello")).toHaveCount(0);
+
+        // WHEN
+        await context.unroute("**/demo/sw.js");
+        consoleMessages.length = 0;
+        navigations = 0;
+        await page.reload();
+
+        // THEN2 (1st: waits until done)
+        await expect(page.getByTestId("hello")).toHaveText("Hello world!", { timeout: 30_000 });
+        // THEN1
+        expect(consoleMessages).toContain("serviceWorkerBoot: new SW version => reload");
+        expect(navigations).toBe(2);
     });
 });

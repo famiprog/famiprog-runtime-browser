@@ -1,0 +1,12 @@
+{
+    "private": true,
+    "type": "module",
+    "description": "Not installed; input of the vendor bundle (demo/vendor-bundle-*), see src/esbuildWasm/node/cli.ts",
+    "dependencies": {
+        "react": "^19.3.1",
+        "react-dom": "^19.3.0"
+    },
+    "vendorBundle": {
+        "extraSpecifiers": ["react/jsx-runtime", "react-dom/client"]
+    }
+}

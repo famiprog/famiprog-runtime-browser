@@ -9,14 +9,19 @@
     "demo": "yarn serve -o /demo/",
     "test": "playwright test",
     "prepare": "husky",
-    "generate-featurebook-ts": "generate-featurebook-ts src/featurebookTs/root.ts"
+    "generate-featurebook-ts": "generate-featurebook-ts src/featurebookTs/root.ts",
+    "bundle-vendor": "tsx src/esbuildWasm/node/cli.ts",
+    "bundle-vendor-demo": "yarn bundle-vendor demo/package.json demo/vendor-bundle-esmsh --cdn esmsh && yarn bundle-vendor demo/package.json demo/vendor-bundle-jsDelivr --cdn jsDelivr"
   },
   "devDependencies": {
     "@famiprog-foundation/featurebook": "^0.5.1",
     "@playwright/test": "^1.65.2",
+    "@types/node": "^24",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "esbuild-wasm": "^0.28.2",
     "http-server": "^14.1.1",
-    "husky": "^9.1.7"
+    "husky": "^9.1.7",
+    "tsx": "^4.23.15"
   }
 }
