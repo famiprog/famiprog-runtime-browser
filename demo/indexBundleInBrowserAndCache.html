@@ -35,8 +35,31 @@
     </script>
     <!-- Classic script, before any module: inserts the import map of the bundle (stored at the previous visit) -->
     <script src="../src/esbuildWasm/vendorImportMap.js"></script>
+    
+    <!-- Where the lib comes from: local; or a CDN (a tag of the GitHub repo). Same choice for the module script below, and in sw.js.
+         jsDelivr serves the files as is => our SW transpiles the .ts files of the lib (as when local).
+         esm.sh: "?raw" applies only to this URL, not to the relative imports => serviceWorkerBoot.js imports
+         "../esbuildWasm/vendorBundleCache.ts" w/o "?raw" => esm.sh transpiles it (+ bundles its imports) itself -->
+
+    <!-- 
+        Works, but w/ a small glitch. W/ ?raw, the requested file is not transpiled. But other .ts files requested by the code: they are.
+        E.g. the code requests `vendorBundleCache.ts`, but a transpiled `vendorBundleCache.ts.mjs` arrives.
+    -->
+    <!-- script src="https://esm.sh/gh/famiprog/famiprog-runtime-browser@v0.1.0/src/esbuildWasm/vendorImportMap.js?raw"></script-->
+    
+    <!-- 
+        Works, but apparently not in WebKit. I tried jsDelivr to avoid the glitch above. Related to MIME of .ts files served
+        by jsdelivr, which is refused by WebKit.
+
+        Didn't try yet other similar solutions; e.g. unpkg, etc.
+    -->
+    <!-- script src="https://cdn.jsdelivr.net/gh/famiprog/famiprog-runtime-browser@v0.1.0/src/esbuildWasm/vendorImportMap.js"></script-->
+
     <script type="module">
         const { ensureSwInstalledAndDepsBundledAndRun } = await import("../src/serviceWorker/serviceWorkerBoot.js");
+        // const { ensureSwInstalledAndDepsBundledAndRun } = await import("https://esm.sh/gh/famiprog/famiprog-runtime-browser@v0.1.0/src/serviceWorker/serviceWorkerBoot.js?raw");
+        // const { ensureSwInstalledAndDepsBundledAndRun } = await import("https://cdn.jsdelivr.net/gh/famiprog/famiprog-runtime-browser@v0.1.0/src/serviceWorker/serviceWorkerBoot.js");
+
         await ensureSwInstalledAndDepsBundledAndRun({
             packageJsonUrl: "./package.json",
             app: async () => {
