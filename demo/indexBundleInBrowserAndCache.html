@@ -17,15 +17,35 @@
     Demo for:
     <ul>
         <li><code>(ESW/UBC)</code>: the complete demo. Input = package.json. And bundling is done (then cached) in the browser.</li>
+        <li>Illustrates also: <code>vendorBundle.assets</code> (package.json), <code>&lt;script type="importmap-extra"&gt;</code></li>
     </ul>
     <hr />
     
+    <p data-testid="local-lib"></p>
+    
     <div id="root"></div>
+    <!-- Not a lib from package.json => static. "importmap-extra", not "importmap": merged by vendorImportMap.js
+         into the import map of the bundle (Firefox allows only 1 import map). Before vendorImportMap.js -->
+    <script type="importmap-extra">
+        {
+            "imports": {
+                "@demo/local-lib": "./localLib.ts"
+            }
+        }
+    </script>
     <!-- Classic script, before any module: inserts the import map of the bundle (stored at the previous visit) -->
     <script src="../src/esbuildWasm/vendorImportMap.js"></script>
     <script type="module">
         const { ensureSwInstalledAndDepsBundledAndRun } = await import("../src/serviceWorker/serviceWorkerBoot.js");
-        await ensureSwInstalledAndDepsBundledAndRun({ packageJsonUrl: "./package.json", app: () => import("./App.tsx") });
+        await ensureSwInstalledAndDepsBundledAndRun({
+            packageJsonUrl: "./package.json",
+            app: async () => {
+                const { localLibMessage } = await import("@demo/local-lib");
+                document.querySelector("[data-testid=local-lib]").textContent = localLibMessage();
+                
+                await import("./App.tsx");
+            },
+        });
     </script>
 </body>
 

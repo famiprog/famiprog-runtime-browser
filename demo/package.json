@@ -7,6 +7,7 @@
         "react-dom": "^19.3.0"
     },
     "vendorBundle": {
-        "extraSpecifiers": ["react/jsx-runtime", "react-dom/client"]
+        "extraSpecifiers": ["react/jsx-runtime", "react-dom/client"],
+        "assets": ["water.css/out/water.css"]
     }
 }

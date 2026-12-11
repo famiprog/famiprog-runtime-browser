@@ -76,6 +76,8 @@ test.describe("ESW_EsbuildWasm", () => {
      *
      * * GIVEN `demo/indexBundleInBrowserAndCache.html`: `vendorImportMap.js` (classic script: inserts the import map stored
      *   in localStorage), then `ensureSwInstalledAndDepsBundledAndRun()` w/ `demo/package.json`, then `App.tsx`.
+     *   `demo/package.json` has an asset (`water.css/out/water.css`); the page has a `<script type="importmap-extra">`
+     *   (`@demo/local-lib` => `demo/localLib.ts`)
      *   A new browser context => nothing in the Cache API, nor in localStorage
      * * WHEN1 the page is opened (1st visit)
      * * THEN1 a UI shows the number of downloaded files
@@ -83,6 +85,8 @@ test.describe("ESW_EsbuildWasm", () => {
      *   "import map stored => reload": 3 navigations (+1 for the SW install, +1 for the import map)
      * * THEN3 React was loaded from `demo/vendor-bundle-browser/` (virtual: served by the SW from the cache); the bundle was
      *   built from esm.sh, w/ esbuild-wasm
+     * * THEN3b the CSS asset is served from `demo/vendor-bundle-browser/` and applied; `@demo/local-lib` was resolved by the
+     *   import map (=> the extra entry was merged into the one of the bundle)
      * ---
      * * WHEN4 the page is reloaded (later visit)
      * * THEN4 the page works; the console says "from cache"; nothing fetched from esm.sh for the bundle (no React, no esbuild-wasm);
@@ -133,6 +137,9 @@ test.describe("ESW_EsbuildWasm", () => {
         }
         expect(fromEsmShForBundle()).toContainEqual(expect.stringContaining("esbuild-wasm"));
         expect(fromEsmShForBundle()).toContainEqual(expect.stringMatching(/esm\.sh\/react@/));
+        // THEN3b
+        await expectAssetAndImportMapExtra(page);
+        expect(requests).toContain(`${baseURL}/demo/vendor-bundle-browser/water.css/out/water.css`);
 
         // WHEN4
         reset();
@@ -145,6 +152,7 @@ test.describe("ESW_EsbuildWasm", () => {
         expect(requests).toContain(`${baseURL}/demo/vendor-bundle-browser/react.js`);
         expect(fromEsmShForBundle()).toEqual([]);
         expect(navigations).toBe(1);
+        await expectAssetAndImportMapExtra(page);
 
         // WHEN5
         reset();
@@ -158,6 +166,12 @@ test.describe("ESW_EsbuildWasm", () => {
         expect(navigations).toBe(1);
     });
 });
+
+/** `vendorBundle.assets` (water.css: `body { max-width: 800px }`) + `<script type="importmap-extra">` */
+async function expectAssetAndImportMapExtra(page: Page) {
+    await expect(page.locator("body")).toHaveCSS("max-width", "800px");
+    await expect(page.getByTestId("local-lib")).toHaveText("Loaded from @demo/local-lib (importmap-extra)");
+}
 
 /** Hooks work => one React instance */
 async function expectCounterWorks(page: Page) {
