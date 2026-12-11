@@ -43,6 +43,14 @@ We need this for code that does e.g.:
 ```ts
 import { createRoot } from 'react-dom/client'
 ```
+
+## Demo
+
+```sh
+yarn bundle-vendor-demo
+yarn demo
+# Go to indexBundleNodeEsmsh.html
+```
 </td></tr>
 </table>
 
@@ -56,6 +64,14 @@ import { createRoot } from 'react-dom/client'
 
 The CDN specific part is isolated in a `CdnProvider`. Implemented: esm.sh (default), jsDelivr (its `+esm` endpoint).
 One CDN per bundle: mixing them would bundle e.g. React twice.
+
+## Demo
+
+```sh
+yarn bundle-vendor-demo
+yarn demo
+# Go to indexBundleNodeJsDelivr.html
+```
 </td></tr>
 </table>
 
@@ -81,5 +97,12 @@ Generates dynamically the corresponding import map. NOTE:
 And then gives control to the page/app.
 
 A query string of type `?rebundle` invalidates cache and forces bundle.
+
+## Demo
+
+```sh
+yarn demo
+# Go to indexBundleInBrowserAndCache.html
+```
 </td></tr>
 </table>

@@ -35,6 +35,14 @@ export class ESW_EsbuildWasmTad {
      * ```ts
      * import { createRoot } from 'react-dom/client'
      * ```
+     * 
+     * ## Demo
+     * 
+     * ```sh
+     * yarn bundle-vendor-demo
+     * yarn demo
+     * # Go to indexBundleNodeEsmsh.html
+     * ```
      */
     @Scenario
     feature_M_main() {
@@ -52,6 +60,14 @@ export class ESW_EsbuildWasmTad {
     /**
      * The CDN specific part is isolated in a `CdnProvider`. Implemented: esm.sh (default), jsDelivr (its `+esm` endpoint).
      * One CDN per bundle: mixing them would bundle e.g. React twice.
+     * 
+     * ## Demo
+     * 
+     * ```sh
+     * yarn bundle-vendor-demo
+     * yarn demo
+     * # Go to indexBundleNodeJsDelivr.html
+     * ```
      */
     @Scenario
     feature_CDN_providers() {
@@ -76,7 +92,14 @@ export class ESW_EsbuildWasmTad {
      * And then gives control to the page/app.
      * 
      * A query string of type `?rebundle` invalidates cache and forces bundle.
-     */
+     * 
+     * ## Demo
+     * 
+     * ```sh
+     * yarn demo
+     * # Go to indexBundleInBrowserAndCache.html
+     * ```
+    */
     @Scenario
     feature_UBC_use_in_browser_with_cache() {
         testedBy<typeof test_feature_UBC_e2e>();

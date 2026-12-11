@@ -38,6 +38,13 @@ export class SW_ServiceWorkerTad {
      * already detects the change; and the page that asks is already served by the old version, so a reload would still be
      * needed.
      * </details>
+     * 
+     * ## Demo
+     * 
+     * ```sh
+     * yarn demo
+     * # the default page (index.html)
+     * ```
      */
     @Scenario
     feature_BOOT() {
@@ -49,6 +56,13 @@ export class SW_ServiceWorkerTad {
     /**
      * Fetch of files of type `*.ts` and `*.tsx` is intercepted. The original TS(X) content is transpiled. 
      * Hence the browser can run the corresponding code.
+     * 
+     * ## Demo
+     * 
+     * ```sh
+     * yarn demo
+     * # the default page (index.html)
+     * ```
      */
     @Scenario
     feature_TR_transpile_TS_and_TSX() {
