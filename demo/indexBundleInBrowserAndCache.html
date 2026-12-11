@@ -48,10 +48,16 @@
     <!-- script src="https://esm.sh/gh/famiprog/famiprog-runtime-browser@v0.1.0/src/esbuildWasm/vendorImportMap.js?raw"></script-->
     
     <!-- 
-        Works, but apparently not in WebKit. I tried jsDelivr to avoid the glitch above. Related to MIME of .ts files served
-        by jsdelivr, which is refused by WebKit.
+        Works, but not in WebKit. I tried jsDelivr to avoid the glitch above. jsDelivr (like raw.githubusercontent.com)
+        serves .ts as "text/plain" + "nosniff"; our SW transpiles it => "application/javascript". But WebKit (tested w/
+        Playwright) bypasses the SW for a module request that is cross-origin to the page but same-origin to its importer;
+        e.g. serviceWorkerBoot.js (jsDelivr) => import("../esbuildWasm/vendorBundleCache.ts") (jsDelivr) => fetched directly
+        => "'text/plain' is not a valid JavaScript MIME type for module script". OK if the importer is the page, or on
+        another origin. Chromium: OK in all cases. Hence converting the MIME type in the SW doesn't help.
+        Possible fixes: publish the lib pre-transpiled (.js); or serve it via the page's origin (SW proxy).
 
-        Didn't try yet other similar solutions; e.g. unpkg, etc.
+        Didn't try yet other similar solutions; e.g. unpkg, etc. (probably won't give MIME = typescript; probably = TEXT;
+        so same WebKit behavior expected: it's about the SW bypass, not the CDN).
     -->
     <!-- script src="https://cdn.jsdelivr.net/gh/famiprog/famiprog-runtime-browser@v0.1.0/src/esbuildWasm/vendorImportMap.js"></script-->
 
