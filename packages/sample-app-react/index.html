@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8" />
+</head>
+
+<body>
+    <div id="root"></div>
+
+    <script src="../../src/esbuildWasm/vendorImportMap.js"></script>
+
+    <script type="module">
+        const { ensureSwInstalledAndDepsBundledAndRun } = await import("../../src/serviceWorker/serviceWorkerBoot.js");
+
+        await ensureSwInstalledAndDepsBundledAndRun({
+            app: async () => {
+                (await import("rtb-mantine-examples")).RuntimeBrowserMantine;
+                (await import("rtb-react")).RuntimeBrowserReact.runEditorOrMain();
+            },
+        });
+    </script>
+</body>
+
+</html>

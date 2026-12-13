@@ -113,7 +113,7 @@ export interface BootWithVendorBundleOptions {
  * deps (else: stores it for vendorImportMap.js + reloads); adds the CSS assets; then runs the app. `?rebundle` in the page
  * URL => ignore the cache.
  */
-export async function bootWithVendorBundle({ packageJsonUrl, app, dirUrl: dir = `./${DIR}/`, cdn = DEFAULT_CDN, esbuildOptions }: BootWithVendorBundleOptions) {
+export async function bootWithVendorBundle({ packageJsonUrl = "./package.json", app, dirUrl: dir = `./${DIR}/`, cdn = DEFAULT_CDN, esbuildOptions }: BootWithVendorBundleOptions) {
     const dirUrl = new URL(dir, location.href);
     const status = showStatus("Checking the libraries...");
     let packageJson: VendorPackageJson, importMapOnlyImports: Record<string, string>, meta: VendorBundleMeta, fromCache: boolean;
