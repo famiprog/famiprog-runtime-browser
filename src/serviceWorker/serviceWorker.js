@@ -41,7 +41,10 @@ export function shouldIntercept(pathname) {
 }
 
 async function interceptTs(request, url) {
-    const original = await fetch(request).then(r => r.text());
+    const response = await fetch(request);
+    // E.g. 404 => the server's error page (HTML) => don't transpile it (=> a confusing "Syntax Error" on "<!DOCTYPE html>"); pass it through
+    if (!response.ok) return response;
+    const original = await response.text();
     return new Response(await transpile(url.pathname, original, url.href), {
         headers: { 'Content-Type': 'application/javascript' }
     });
