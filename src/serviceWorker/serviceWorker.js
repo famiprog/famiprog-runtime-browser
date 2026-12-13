@@ -1,4 +1,5 @@
-import init, { transform } from 'https://esm.sh/@swc/wasm-web';
+import init, { parse, transform } from 'https://esm.sh/@swc/wasm-web';
+import { keepSourceSuffix } from './keepSource.js';
 
 // Initialize SWC WASM once; all intercept calls await this promise.
 const swcReady = init();
@@ -41,7 +42,7 @@ export function shouldIntercept(pathname) {
 
 async function interceptTs(request, url) {
     const original = await fetch(request).then(r => r.text());
-    return new Response(await transpile(url.pathname, original), {
+    return new Response(await transpile(url.pathname, original, url.href), {
         headers: { 'Content-Type': 'application/javascript' }
     });
 }
@@ -49,9 +50,10 @@ async function interceptTs(request, url) {
 /**
  * @param {string} pathname 
  * @param {string} original 
+ * @param {string} [url]  of the original file; for "@keepSource" (see keepSource.js)
  * @returns {Promise<string>}
  */
-export async function transpile(pathname, original) {
+export async function transpile(pathname, original, url = pathname) {
     await swcReady;
 
     const filename = pathname.split('/').pop();
@@ -66,7 +68,7 @@ export async function transpile(pathname, original) {
         module: { type: 'es6' }
     });
 
-    const modifiedContent = `// ...\n` + code;
+    const modifiedContent = `// ...\n` + code + await keepSourceSuffix(original, url, parse, isTsx);
 
     const modified =
         `console.groupCollapsed("Serving file ${filename}");\n` +

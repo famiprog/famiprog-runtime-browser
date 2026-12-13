@@ -1,0 +1,7 @@
+{
+    "private": true,
+    "type": "module",
+    "dependencies": {
+        "rtb-mantine-examples": "link:../rtb-mantine-examples"
+    }
+}

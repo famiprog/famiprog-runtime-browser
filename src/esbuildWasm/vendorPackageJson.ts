@@ -11,6 +11,9 @@ export const CDNS = {
 
 export type CdnName = keyof typeof CDNS;
 
+/** jsDelivr: serves the raw files of the "import map only" npm packages => "@keepSource" works there too (see cdnEsmSh.ts) */
+export const DEFAULT_CDN: CdnName = "jsDelivr";
+
 /**
  * Besides `dependencies` (names => specifiers, ranges => versions), an optional `vendorBundle`
  * section, for what can't be expressed w/ `dependencies`.

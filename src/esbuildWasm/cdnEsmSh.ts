@@ -5,6 +5,12 @@
 // Deps are imported by semver range ("/react@^19.2.0?target=es2020"), but such a URL is only a stub
 // re-exporting an exact version => different ranges resolving to the same version share the code.
 // Don't use "?deps=": it changes the paths ("/X-ZHJl.../") => duplicates vs. modules imported w/o it.
+//
+// "Import map only" npm packages (not bundled, see packageJsonTree.ts): a file of a package is served built, w/ its bare imports rewritten to
+// esm.sh URLs ("react" => "/react@^19?target=...") => a 2nd React, besides the one of the bundle. Hence "?external=*": the bare
+// imports stay bare (=> the import map); but esm.sh bundles the relative imports in it, minified => no "@keepSource" (the
+// SW sees only a stub). "?raw": the file as is, but its relative imports ("./x.ts", w/o "?raw") are built => 2nd React.
+// For "@keepSource" in the import map only npm packages => jsDelivr (raw files).
 import { EXACT_VERSION, resolveUrl, splitSpecifier, type CdnProvider, type Versions } from "./CdnProvider.ts";
 
 export interface EsmShOptions {
@@ -38,5 +44,12 @@ export function esmShCdn({ versions, origin = "https://esm.sh", target = "es2020
             const m = packageRegExp.exec(new URL(url).pathname);
             return m ? { name: m[1], version: m[2] } : undefined;
         },
+        // a range => 302 to the exact version: "/react@^19/package.json" => "/react@19.3.1/package.json"
+        packageDirUrl: async (name, range, fetch) => {
+            const response = await fetch(`${origin}/${name}@${encodeURIComponent(range)}/package.json`);
+            if (!response.ok) throw new Error(`esm.sh: no version of "${name}" matches "${range}" (HTTP ${response.status})`);
+            return new URL("./", response.url).href;
+        },
+        importMapOnlyModuleUrl: fileUrl => `${fileUrl}${query}&external=*`,
     };
 }

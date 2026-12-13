@@ -1,9 +1,11 @@
-import type { test_feature_M_main_e2e, test_feature_UBC_e2e } from "../../test/ESW_EsbuildWasm.test";
+import type { test_feature_IMO_e2e, test_feature_IMO_npm_e2e, test_feature_M_main_e2e, test_feature_UBC_e2e } from "../../test/ESW_EsbuildWasm.test";
+import type { test_entryOf, test_resolvePackageJsonTree, test_resolvePackageJsonTree_npm, test_resolvePackageJsonTree_order, test_resolvePackageJsonTree_ranges, test_resolvePackageJsonTree_unsupported } from "../../test/packageJsonTree.test";
 import type { test_assetsOf, test_importMapOf, test_importMapOf_dirUrl_without_slash, test_specifiersOf } from "../../test/vendorPackageJson.test";
 import type { test_bundleVendor_cjs, test_bundleVendor_duplicates, test_bundleVendor_layout, test_bundleVendor_redirect, test_bundleVendor_retry, test_bundleVendor_esbuildOptions } from "../../test/bundleVendor.test";
 import type { test_cacheKeyOf } from "../../test/vendorBundleCache.test";
 import type { test_vendorImportMap, test_vendorImportMap_nothing_stored } from "../../test/vendorImportMap.test";
-import type { test_jsDelivrCdn_assetUrl, test_jsDelivrCdn_moduleUrl, test_jsDelivrCdn_moduleUrl_no_version } from "../../test/cdnJsDelivr.test";
+import type { test_jsDelivrCdn_assetUrl, test_jsDelivrCdn_moduleUrl, test_jsDelivrCdn_moduleUrl_no_version, test_jsDelivrCdn_packageDirUrl } from "../../test/cdnJsDelivr.test";
+import type { test_esmShCdn_packageDirUrl } from "../../test/cdnEsmSh.test";
 import { Scenario, testedBy } from "./dummyTadAnnotations";
 
 export class ESW_EsbuildWasmTad {
@@ -26,8 +28,8 @@ export class ESW_EsbuildWasmTad {
      * Intented to be used in an import map such as:
      * 
      * ```json
-     * "react-dom": "./vendor-bundle-esmsh/react-dom.js",
-     * "react-dom/client": "./vendor-bundle-esmsh/react-dom/client.js"
+     * "react-dom": "./vendor-bundle-jsDelivr/react-dom.js",
+     * "react-dom/client": "./vendor-bundle-jsDelivr/react-dom/client.js"
      * ```
      * 
      * We need this for code that does e.g.:
@@ -41,7 +43,7 @@ export class ESW_EsbuildWasmTad {
      * ```sh
      * yarn bundle-vendor-demo
      * yarn demo
-     * # Go to indexBundleNodeEsmsh.html
+     * # Go to indexBundleNodeJsDelivr.html
      * ```
      */
     @Scenario
@@ -58,8 +60,18 @@ export class ESW_EsbuildWasmTad {
     }
 
     /**
-     * The CDN specific part is isolated in a `CdnProvider`. Implemented: esm.sh (default), jsDelivr (its `+esm` endpoint).
-     * One CDN per bundle: mixing them would bundle e.g. React twice.
+     * The CDN specific part is isolated in a `CdnProvider`. Implemented: jsDelivr (default; its `+esm` endpoint), esm.sh.
+     * 
+     * Although the CDN impl is abstracted (which might give the impression that any CDN will do), it's not the case. 
+     * Each CDN seems to have its own quirks. 
+     * 
+     * esm.sh (which was the initial default): we keep it to illustrate the possibility to use various CDN types. Disadvantages:
+     * 1. Deps of type **"import map only"** work. But their code is built (transpiled + the package's files bundled into one, minified).
+     * Hence no access to the original. Hence `@keepSource` doesn't work.
+     * There is a `?raw` mode. But works only for that URL/file. Other files that are requested by that file are not raw any more; and
+     * they come w/ `"react"` rewritten to an esm.sh URL => 2 Reacts. Hence we use `?external=*`; see (IMO).
+     * 2. The requested dep: served file by file. For `mantine`, around 800. For `phosphor-icons`, around 1600. Boot time is quite big. 
+     * jsDelivr (`+esm`): ~1 file per package => e.g. 39 downloads vs. 2378 for esm.sh (react, react-dom, mantine, phosphor).
      * 
      * ## Demo
      * 
@@ -108,6 +120,67 @@ export class ESW_EsbuildWasmTad {
         testedBy<typeof test_cacheKeyOf>();
         testedBy<typeof test_vendorImportMap>();
         testedBy<typeof test_vendorImportMap_nothing_stored>();
+    }
+
+    /**
+     * This applies only to (UBC), i.e. in browser: bundle, cache, generate import map.
+     * 
+     * Dependencies of type **"import map only"** are 1/ local ones (`link:` / `file:`, as for Yarn / npm => in Node mode), or 2/ 
+     * from npm, w/ a `vendorBundle` section in their `package.json` (even empty). 
+     * 
+     * TLDR: **import map only** deps allow transitive deps in browser mode. E.g.:
+     * * `rtb-react` depends on `react`
+     * * `rtb-mantine` depends on `rtb-react`, `mantine`
+     * * `sample` depends on `rtb-mantine`. So it gets in the bundle: `react`, `mantine`. They are also in import map. So its code can do `import ... from "react"`.
+     * It also sees source code for files annotated w/ `@keepSource` (in `rtb-react` or `rtb-mantine`).
+     * 
+     * The root `package.json` is scanned for "import map only" deps. If found => recurse. Maybe they have more "import map only".
+     * If not found => stop recursion.
+     * 
+     * From this recursive processing, a sort of linearization/merge is made. The elements `dependencies` and `vendorBundle` are collected
+     * and merged into the root one. That means that if a dep of a dep "brings" e.g. `react`, is as if I would put `react` in `package.json`.
+     * That means 1/ `react` will be bundled, 2/ it will receive it's own file in the bundle and 3/ an import map pointing to it.
+     * 
+     * W/o this processing: `react`, declared only by a dep (e.g. rtb-react), wouldn't be an entry of the bundle. At best it would be
+     * bundled inside another package that imports it (e.g. `@mantine/core`), but w/o its own file & import map entry. So a file asking
+     * `import "react"` would fail.
+     * 
+     * This mechanism allows us to have "normal" dependencies in `package.json`. In `node`/`npm` mode: they are installed and get entries
+     * in `node_modules`: for direct and indirect deps. In browser mode: the deps "marked" / of type "import map only": their deps are bundled,
+     * and they are added to import map and served as is.
+     * 
+     * The "serve as is" has also the advantage that: the files are not bundled; they are served as is. So our SW processes them. So `@keepSource`
+     * is honored.
+     * * caveat: npm deps served via esm.sh (option `cdn: "esmsh"`) => `@keepSource` doesn't work: esm.sh builds the file and bundles
+     *   the package's other files into it, so the SW sees only built code. We use `?external=*` so that `"react"` stays a bare
+     *   import (=> import map => 1 React). `?raw` isn't an option: only the 1st file is raw; the files it imports are built, w/
+     *   `"react"` rewritten to an esm.sh URL => 2 Reacts. jsDelivr (the default) serves raw files => `@keepSource` works.
+     * 
+     * ## Remarks for clarity:
+     * 
+     * * **Third-party dependencies are not followed.** Their own dependencies are the bundler's job, through the CDN.
+     * * **Version conflicts:** when two packages ask for different ranges of the same dependency, the one declared closest to the app wins, and the other gives a warning. You get one React.
+     * * **Import map only packages' own "import map only" dependencies:** they're also import map only, not bundled. Only their third-party dependencies are bundled.
+     * 
+     * ## Demo
+     * 
+     * ```sh
+     * yarn serve
+     * # Go to /packages/rtb-mantine-sample/
+     * ```
+     */
+    @Scenario
+    feature_IMO_import_map_only_dependencies() {
+        testedBy<typeof test_feature_IMO_e2e>();
+        testedBy<typeof test_feature_IMO_npm_e2e>();
+        testedBy<typeof test_resolvePackageJsonTree_npm>();
+        testedBy<typeof test_resolvePackageJsonTree_order>();
+        testedBy<typeof test_jsDelivrCdn_packageDirUrl>();
+        testedBy<typeof test_esmShCdn_packageDirUrl>();
+        testedBy<typeof test_resolvePackageJsonTree>();
+        testedBy<typeof test_resolvePackageJsonTree_ranges>();
+        testedBy<typeof test_resolvePackageJsonTree_unsupported>();
+        testedBy<typeof test_entryOf>();
     }
 
 }

@@ -16,21 +16,23 @@ export interface JsDelivrOptions {
 }
 
 export function jsDelivrCdn({ versions, origin = "https://cdn.jsdelivr.net", dataOrigin = "https://data.jsdelivr.com" }: JsDelivrOptions): CdnProvider {
-    /** package name => Promise<exact version> */
+    /** "name@range" => Promise<exact version> */
     const exactVersions = new Map<string, Promise<string>>();
 
-    const exactVersion = (name: string, fetch: CdnFetch): Promise<string> => {
-        if (!exactVersions.has(name)) {
-            const range = versions[name] ?? "latest";
-            exactVersions.set(name, (async () => {
+    /** Via the data API */
+    const resolveVersion = (name: string, range: string, fetch: CdnFetch): Promise<string> => {
+        const key = `${name}@${range}`;
+        if (!exactVersions.has(key)) {
+            exactVersions.set(key, (async () => {
                 const response = await fetch(`${dataOrigin}/v1/packages/npm/${name}/resolved?specifier=${encodeURIComponent(range)}`);
                 const { version } = await response.json() as { version: string | null };
                 if (!version) throw new Error(`jsDelivr: no version of "${name}" matches "${range}"`);
                 return version;
             })());
         }
-        return exactVersions.get(name)!;
+        return exactVersions.get(key)!;
     };
+    const exactVersion = (name: string, fetch: CdnFetch) => resolveVersion(name, versions[name] ?? "latest", fetch);
 
     /** "react-dom/client" => "https://cdn.jsdelivr.net/npm/react-dom@19.3.1/client" */
     const urlOf = async (path: string, fetch: CdnFetch) => {
@@ -49,5 +51,8 @@ export function jsDelivrCdn({ versions, origin = "https://cdn.jsdelivr.net", dat
             const m = packageRegExp.exec(new URL(url).pathname);
             return m ? { name: m[1], version: m[2] } : undefined;
         },
+        // the raw files, as published (e.g. .ts) => transpiled by our SW => "@keepSource" works; bare imports untouched
+        packageDirUrl: async (name, range, fetch) => `${origin}/npm/${name}@${await resolveVersion(name, range, fetch)}/`,
+        importMapOnlyModuleUrl: fileUrl => fileUrl,
     };
 }

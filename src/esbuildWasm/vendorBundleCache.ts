@@ -8,7 +8,8 @@
 //     await ensureSwInstalledAndDepsBundledAndRun({ packageJsonUrl: "./package.json", app: () => import("./App.tsx") });
 import type * as Esbuild from "esbuild-wasm";
 import { bundleVendor, DEFAULT_ESBUILD_OPTIONS } from "./bundleVendor.ts";
-import { assetsOf, CDNS, importMapOf, specifiersOf, type CdnName, type VendorPackageJson } from "./vendorPackageJson.ts";
+import { resolvePackageJsonTree } from "./packageJsonTree.ts";
+import { assetsOf, CDNS, DEFAULT_CDN, importMapOf, specifiersOf, type CdnName, type VendorPackageJson } from "./vendorPackageJson.ts";
 
 /** Must match src/serviceWorker/serviceWorker.js */
 export const CACHE_NAME = "vendor-bundle-browser";
@@ -18,6 +19,7 @@ export const DIR = "vendor-bundle-browser";
 const META = "__meta.json";
 /** Same as in package.json; esbuild.wasm must match the JS API */
 const ESBUILD_VERSION = "0.28.2";
+
 /** sessionStorage flag: we already reloaded once because of an old SW */
 const SW_RELOAD = "vendor-bundle-sw-reload";
 /** sessionStorage: the bundle key for which we already reloaded once, to apply its import map */
@@ -58,7 +60,7 @@ export function cacheKeyOf({ packageJson, cdn, esbuildOptions }: Pick<EnsureVend
 }
 
 /** If not in cache, or the input changed (=> other key): bundles and stores in cache. */
-export async function ensureVendorBundle({ packageJson, dirUrl, cdn = "esmsh", esbuildOptions, rebundle = false, onRequest = () => { } }: EnsureVendorBundleOptions): Promise<{ fromCache: boolean; meta: VendorBundleMeta }> {
+export async function ensureVendorBundle({ packageJson, dirUrl, cdn = DEFAULT_CDN, esbuildOptions, rebundle = false, onRequest = () => { } }: EnsureVendorBundleOptions): Promise<{ fromCache: boolean; meta: VendorBundleMeta }> {
     const key = await cacheKeyOf({ packageJson, cdn, esbuildOptions });
     const metaUrl = new URL(META, dirUrl);
     const cached = await (await (await caches.open(CACHE_NAME)).match(metaUrl))?.json() as VendorBundleMeta | undefined;
@@ -93,28 +95,36 @@ export async function ensureVendorBundle({ packageJson, dirUrl, cdn = "esmsh", e
 }
 
 export interface BootWithVendorBundleOptions {
-    /** Relative to the page */
+    /** Relative to the page. W/ its "import map only" deps, recursively: see packageJsonTree.ts */
     packageJsonUrl: string;
     /** The app, e.g. () => import("./App.tsx"); runs once the import map of the bundle is in the page */
     app: () => Promise<unknown>;
     /** Relative to the page; default "./vendor-bundle-browser/". Must match the `data-dir` of vendorImportMap.js */
     dirUrl?: string;
+    /** For the bundle, and for the import map only npm packages (see packageJsonTree.ts; "@keepSource" there: only w/ jsDelivr). Default: jsDelivr */
     cdn?: CdnName;
     /** See `bundleVendor()`, e.g. `{ sourcemap: true }`. Part of the cache key */
     esbuildOptions?: Esbuild.BuildOptions;
 }
 
 /**
- * The 1st thing in index.html (after SW install): ensures the vendor bundle (w/ UI showing the progress); ensures the
- * import map in the page is the one of the bundle (else: stores it for vendorImportMap.js + reloads); adds the CSS assets;
- * then runs the app. `?rebundle` in the page URL => ignore the cache.
+ * The 1st thing in index.html (after SW install): reads the package.json tree (the app + its "import map only" deps, see packageJsonTree.ts);
+ * ensures the vendor bundle (w/ UI showing the progress); ensures the import map in the page is the one of the bundle + the import map only
+ * deps (else: stores it for vendorImportMap.js + reloads); adds the CSS assets; then runs the app. `?rebundle` in the page
+ * URL => ignore the cache.
  */
-export async function bootWithVendorBundle({ packageJsonUrl, app, dirUrl: dir = `./${DIR}/`, cdn, esbuildOptions }: BootWithVendorBundleOptions) {
+export async function bootWithVendorBundle({ packageJsonUrl, app, dirUrl: dir = `./${DIR}/`, cdn = DEFAULT_CDN, esbuildOptions }: BootWithVendorBundleOptions) {
     const dirUrl = new URL(dir, location.href);
     const status = showStatus("Checking the libraries...");
-    let packageJson: VendorPackageJson, meta: VendorBundleMeta, fromCache: boolean;
+    let packageJson: VendorPackageJson, importMapOnlyImports: Record<string, string>, meta: VendorBundleMeta, fromCache: boolean;
     try {
-        packageJson = await (await fetch(packageJsonUrl, { cache: "no-store" })).json();
+        const tree = await resolvePackageJsonTree(new URL(packageJsonUrl, location.href).href,
+            // import map only, local: may change at any time; CDN: immutable (exact version), or short-lived (range => version)
+            url => fetch(url, { cache: new URL(url).origin === location.origin ? "no-store" : "default" }),
+            // only for the import map only npm packages => `versions` not needed (that's for the bundle)
+            CDNS[cdn]({}, false));
+        for (const w of tree.warnings) console.warn(`vendor bundle: ${w}`);
+        ({ vendor: packageJson, importMapOnlyImports } = tree);
         ({ fromCache, meta } = await ensureVendorBundle({
             packageJson, dirUrl, cdn, esbuildOptions,
             rebundle: new URLSearchParams(location.search).has("rebundle"),
@@ -135,19 +145,23 @@ export async function bootWithVendorBundle({ packageJsonUrl, app, dirUrl: dir = 
 
     // The import map can't be added now (modules already loaded) => vendorImportMap.js inserts it at page load, from localStorage
     const inPage = (window as any).__vendorImportMap as { dirUrl: string; key?: string } | undefined;
+    // The import map depends on the bundle + the import map only deps (not in the bundle => not in `meta.key`)
+    const importMapKey = await sha256(meta.key + JSON.stringify(importMapOnlyImports));
     if (inPage?.dirUrl !== dirUrl.href) {
         const dataDir = dir === `./${DIR}/` ? "" : ` data-dir="${dir}"`;
         showError(status, new Error(`Missing in the page, before the module scripts: <script src=".../src/esbuildWasm/vendorImportMap.js"${dataDir}></script>`));
         return;
     }
-    if (inPage.key !== meta.key) {
-        // 1st time, or the bundle changed
-        if (sessionStorage.getItem(IMPORT_MAP_RELOAD) === meta.key) {
+    if (inPage.key !== importMapKey) {
+        // 1st time, or the bundle / the import map only deps changed
+        if (sessionStorage.getItem(IMPORT_MAP_RELOAD) === importMapKey) {
             showError(status, new Error("The import map of the bundle is still not in the page after a reload (localStorage not available?)"));
             return;
         }
-        localStorage.setItem(IMPORT_MAP_STORAGE_PREFIX + dirUrl.href, JSON.stringify({ key: meta.key, importMap: importMapOf(packageJson, dirUrl.href) }));
-        sessionStorage.setItem(IMPORT_MAP_RELOAD, meta.key);
+        const importMap = importMapOf(packageJson, dirUrl.href);
+        Object.assign(importMap.imports, importMapOnlyImports);
+        localStorage.setItem(IMPORT_MAP_STORAGE_PREFIX + dirUrl.href, JSON.stringify({ key: importMapKey, importMap }));
+        sessionStorage.setItem(IMPORT_MAP_RELOAD, importMapKey);
         console.log("vendor bundle: import map stored => reload");
         location.reload();
         return;

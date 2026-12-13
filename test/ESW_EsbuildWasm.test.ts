@@ -1,6 +1,6 @@
 // E2E (network!): the vendor bundle is built from the real CDNs, in Node or in the browser, then used by the demo app.
 import { expect, test, type Page } from "@playwright/test";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { bundleVendorToDir, stopEsbuild } from "../src/esbuildWasm/node/bundleVendorToDir.ts";
 import type { CdnName } from "../src/esbuildWasm/vendorPackageJson.ts";
@@ -9,6 +9,8 @@ import { expectHelloWorld, firstPageErrorOf } from "./testUtils";
 
 export let test_feature_M_main_e2e: any;
 export let test_feature_UBC_e2e: any;
+export let test_feature_IMO_e2e: any;
+export let test_feature_IMO_npm_e2e: any;
 
 const DEMO_DIR = fileURLToPath(new URL("../demo/", import.meta.url));
 
@@ -77,23 +79,23 @@ test.describe("ESW_EsbuildWasm", () => {
      * * GIVEN `demo/indexBundleInBrowserAndCache.html`: `vendorImportMap.js` (classic script: inserts the import map stored
      *   in localStorage), then `ensureSwInstalledAndDepsBundledAndRun()` w/ `demo/package.json`, then `App.tsx`.
      *   `demo/package.json` has an asset (`water.css/out/water.css`); the page has a `<script type="importmap-extra">`
-     *   (`@demo/local-lib` => `demo/localLib.ts`)
+     *   (`@demo/local-lib` => `demo/src/localLib.ts`)
      *   A new browser context => nothing in the Cache API, nor in localStorage
      * * WHEN1 the page is opened (1st visit)
      * * THEN1 a UI shows the number of downloaded files
      * * THEN2 the page shows "Hello world!" and the counter works (=> one React instance); the console says "bundled", then
      *   "import map stored => reload": 3 navigations (+1 for the SW install, +1 for the import map)
      * * THEN3 React was loaded from `demo/vendor-bundle-browser/` (virtual: served by the SW from the cache); the bundle was
-     *   built from esm.sh, w/ esbuild-wasm
+     *   built from jsDelivr (the default CDN), w/ esbuild-wasm (from esm.sh)
      * * THEN3b the CSS asset is served from `demo/vendor-bundle-browser/` and applied; `@demo/local-lib` was resolved by the
      *   import map (=> the extra entry was merged into the one of the bundle)
      * ---
      * * WHEN4 the page is reloaded (later visit)
-     * * THEN4 the page works; the console says "from cache"; nothing fetched from esm.sh for the bundle (no React, no esbuild-wasm);
+     * * THEN4 the page works; the console says "from cache"; nothing fetched for the bundle (no React from jsDelivr, no esbuild-wasm);
      *   no additional reload (the import map is already in the page)
      * ---
      * * WHEN5 the page is opened w/ `?rebundle`
-     * * THEN5 the page works; the console says "bundled", and React is fetched from esm.sh again; no additional reload (same import map)
+     * * THEN5 the page works; the console says "bundled", and React is fetched from jsDelivr again; no additional reload (same import map)
      */
     test_feature_UBC_e2e = test("feature_UBC_use_in_browser_with_cache", { tag: "@webkit" }, async ({ page, context, baseURL }) => {
         new ESW_EsbuildWasmTad().feature_UBC_use_in_browser_with_cache();
@@ -103,7 +105,9 @@ test.describe("ESW_EsbuildWasm", () => {
         let consoleMessages: string[] = [];
         page.on("console", msg => consoleMessages.push(msg.text()));
         const firstPageError = firstPageErrorOf(page);
-        const fromEsmShForBundle = () => requests.filter(url => /^https:\/\/esm\.sh\/.*(react|esbuild-wasm)/.test(url));
+        // The bundler: esbuild-wasm (from esm.sh) + the "+esm" modules of jsDelivr. Not the package.json files (nor the data API):
+        // read at each load, for the tree of the deps (see packageJsonTree.ts)
+        const fromCdnForBundle = () => requests.filter(url => /^https:\/\/esm\.sh\/esbuild-wasm/.test(url) || /^https:\/\/cdn\.jsdelivr\.net\/.*\/\+esm$/.test(url));
         let navigations = 0;
         page.on("framenavigated", frame => { if (frame === page.mainFrame()) navigations++; });
         const reset = () => { requests = []; consoleMessages = []; navigations = 0; };
@@ -135,8 +139,8 @@ test.describe("ESW_EsbuildWasm", () => {
         for (const spec of ["react", "react/jsx-runtime", "react-dom/client"]) {
             expect(requests).toContain(`${baseURL}/demo/vendor-bundle-browser/${spec}.js`);
         }
-        expect(fromEsmShForBundle()).toContainEqual(expect.stringContaining("esbuild-wasm"));
-        expect(fromEsmShForBundle()).toContainEqual(expect.stringMatching(/esm\.sh\/react@/));
+        expect(fromCdnForBundle()).toContainEqual(expect.stringContaining("esbuild-wasm"));
+        expect(fromCdnForBundle()).toContainEqual(expect.stringMatching(/cdn\.jsdelivr\.net\/npm\/react@/));
         // THEN3b
         await expectAssetAndImportMapExtra(page);
         expect(requests).toContain(`${baseURL}/demo/vendor-bundle-browser/water.css/out/water.css`);
@@ -150,7 +154,7 @@ test.describe("ESW_EsbuildWasm", () => {
         await expectCounterWorks(page);
         expect(consoleMessages.some(m => m.startsWith("vendor bundle: from cache"))).toBe(true);
         expect(requests).toContain(`${baseURL}/demo/vendor-bundle-browser/react.js`);
-        expect(fromEsmShForBundle()).toEqual([]);
+        expect(fromCdnForBundle()).toEqual([]);
         expect(navigations).toBe(1);
         await expectAssetAndImportMapExtra(page);
 
@@ -162,8 +166,93 @@ test.describe("ESW_EsbuildWasm", () => {
         await expectHelloWorld(page, firstPageError);
         await expectCounterWorks(page);
         expect(consoleMessages.some(m => m.startsWith("vendor bundle: bundled"))).toBe(true);
-        expect(fromEsmShForBundle()).toContainEqual(expect.stringMatching(/esm\.sh\/react@/));
+        expect(fromCdnForBundle()).toContainEqual(expect.stringMatching(/cdn\.jsdelivr\.net\/npm\/react@/));
         expect(navigations).toBe(1);
+    });
+
+    /**
+     * ## GWT
+     *
+     * * GIVEN `packages/rtb-mantine-sample`: its package.json declares only `"rtb-mantine-examples": "link:../rtb-mantine-examples"`,
+     *   which declares `@mantine/core` + `"rtb-react": "link:../rtb-react"`, which declares `react`, `react-dom` + their
+     *   `extraSpecifiers`; no `importmap-extra` in its index.html. Its App.tsx imports `rtb-mantine-examples`, `@mantine/core`,
+     *   `react-dom/client` and shows each example + its source (`sourceOf()`, i.e. "@keepSource")
+     * * WHEN the page is opened
+     * * THEN the examples are rendered w/ Mantine (=> the deps of the whole tree were bundled and are in the import map)
+     * * THEN their source is shown (=> `rtb-mantine-examples` is not bundled: imported via the import map, transpiled by the SW)
+     * * THEN the 3 package.json were read; nothing from `packages/*\/node_modules`
+     */
+    test_feature_IMO_e2e = test("feature_IMO_import_map_only_dependencies: rtb-mantine-sample", async ({ page, context, baseURL }) => {
+        new ESW_EsbuildWasmTad().feature_IMO_import_map_only_dependencies();
+        test.setTimeout(120_000);
+        const requests: string[] = [];
+        context.on("request", r => requests.push(r.url()));
+        const firstPageError = firstPageErrorOf(page);
+
+        // WHEN
+        await page.goto("/packages/rtb-mantine-sample/index.html");
+
+        // THEN
+        await Promise.race([
+            expect(page.getByRole("button", { name: "Push me!" })).toBeVisible({ timeout: 90_000 }),
+            firstPageError,
+        ]);
+        await expect(page.locator(".mantine-Button-root").first()).toBeVisible();
+        // THEN
+        await expect(page.locator("code").filter({ hasText: "export function Button_Basic()" })).toHaveCount(1);
+        expect(requests).toContain(`${baseURL}/packages/rtb-mantine-examples/src/ButtonExamples.tsx`);
+        // THEN
+        for (const p of ["rtb-mantine-sample", "rtb-mantine-examples", "rtb-react"]) {
+            expect(requests).toContain(`${baseURL}/packages/${p}/package.json`);
+        }
+        expect(requests.filter(url => url.includes("/node_modules/"))).toEqual([]);
+    });
+
+    /**
+     * ## GWT
+     *
+     * * GIVEN the demo (`demo/indexBundleInBrowserAndCache.html`), w/ `"rtb-fake": "^1.0.0"` (i.e. from npm) added to its
+     *   package.json. rtb-fake has a `vendorBundle` section => import map only; its `greet.ts` is "@keepSource". The test
+     *   serves the package.json, and jsDelivr (+ its data API: ^1.0.0 => 1.0.0) for rtb-fake
+     * * WHEN the page is opened, then the test imports "rtb-fake"
+     * * THEN `greet()` runs and has its source => rtb-fake was NOT bundled: imported via the import map, from the CDN
+     *   (exact version), its .ts files transpiled by the SW, as for a local dep
+     */
+    test_feature_IMO_npm_e2e = test("feature_IMO_import_map_only_dependencies: an npm dep w/ vendorBundle => as a local one", async ({ page, context, baseURL }) => {
+        new ESW_EsbuildWasmTad().feature_IMO_import_map_only_dependencies();
+        test.setTimeout(120_000);
+        const demoPackageJson = JSON.parse(readFileSync(`${DEMO_DIR}package.json`, "utf-8"));
+        await context.route(`${baseURL}/demo/package.json`, route => route.fulfill({
+            json: { ...demoPackageJson, dependencies: { ...demoPackageJson.dependencies, "rtb-fake": "^1.0.0" } },
+        }));
+        await context.route("https://data.jsdelivr.com/v1/packages/npm/rtb-fake/resolved?specifier=%5E1.0.0", route => route.fulfill({ json: { version: "1.0.0" } }));
+        const rtbFake: Record<string, string> = {
+            "package.json": JSON.stringify({ name: "rtb-fake", version: "1.0.0", type: "module", exports: { ".": "./src/index.ts" }, vendorBundle: {} }),
+            "src/index.ts": `export * from "./greet.ts";`,
+            "src/greet.ts": `"@keepSource";\n\nexport function greet(who: string): string {\n    return \`Hello \${who}, from rtb-fake!\`;\n}\n`,
+        };
+        // context => also the requests of the SW
+        await context.route("https://cdn.jsdelivr.net/npm/rtb-fake@1.0.0/**", route => route.fulfill({
+            body: rtbFake[new URL(route.request().url()).pathname.replace("/npm/rtb-fake@1.0.0/", "")],
+            headers: { "Access-Control-Allow-Origin": "*", "Content-Type": "text/plain" },
+        }));
+        const requests: string[] = [];
+        context.on("request", r => requests.push(r.url()));
+        const firstPageError = firstPageErrorOf(page);
+
+        // WHEN
+        await page.goto("/demo/indexBundleInBrowserAndCache.html");
+        await expectHelloWorld(page, firstPageError);
+        const { greeting, source } = await page.evaluate(async () => {
+            const { greet } = await import("rtb-fake" as string);
+            const { sourceOf } = await import("/src/serviceWorker/keepSource.js" as string);
+            return { greeting: greet("npm") as string, source: sourceOf(greet)?.text as string | undefined };
+        });
+
+        // THEN
+        expect(greeting).toBe("Hello npm, from rtb-fake!");
+        expect(source).toContain("export function greet(who: string): string {");
+        expect(requests).toContain("https://cdn.jsdelivr.net/npm/rtb-fake@1.0.0/src/greet.ts");
     });
 });
 

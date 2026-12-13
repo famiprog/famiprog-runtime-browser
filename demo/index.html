@@ -14,6 +14,7 @@
     <ul>
         <li><code>(SW/BOOT)</code>: At boot, the service worker "installs itself".</li>
         <li><code>(SW/TR)</code>: <code>.ts</code> and <code>.tsx</code> files are transpiled on the fly and executed in the browser.</li>
+        <li><code>(SW/KS)</code>: Source code is included in the transpiled content, for stuff marked w/ <code>@keepSource</code>.</li>
     </ul>
     <hr />
     
@@ -30,7 +31,7 @@
     </script>
     <script type="module">
         const { ensureSwInstalledAndRun } = await import("../src/serviceWorker/serviceWorkerBoot.js");
-        await ensureSwInstalledAndRun(() => import("./App.tsx"));
+        await ensureSwInstalledAndRun(() => import("./src/App.tsx"));
     </script>
 </body>
 

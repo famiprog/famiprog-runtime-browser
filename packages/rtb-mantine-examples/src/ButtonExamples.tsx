@@ -1,3 +1,5 @@
+"@keepSource";
+
 import { Button, Group, MantineProvider } from '@mantine/core';
 
 export function Button_Basic() {

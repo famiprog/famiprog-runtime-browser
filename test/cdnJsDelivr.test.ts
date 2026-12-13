@@ -9,6 +9,7 @@ import { countEvaluation, evaluations, fakeCdn, paths, text, writeBundle } from 
 export let test_jsDelivrCdn_moduleUrl: any;
 export let test_jsDelivrCdn_moduleUrl_no_version: any;
 export let test_jsDelivrCdn_assetUrl: any;
+export let test_jsDelivrCdn_packageDirUrl: any;
 
 const JSD = "https://cdn.jsdelivr.test";
 const JSD_DATA = "https://data.jsdelivr.test";
@@ -62,5 +63,19 @@ test.describe("cdnJsDelivr", () => {
 
         expect(paths(result)).toEqual(["@s/ui.js", "@s/ui/styles.css"]);
         expect(text(result, "@s/ui/styles.css")).toBe(css);
+    });
+
+    test_jsDelivrCdn_packageDirUrl = test("jsDelivrCdn().packageDirUrl(): import map only npm packages => the raw files, of the exact version", async () => {
+        new ESW_EsbuildWasmTad().feature_IMO_import_map_only_dependencies();
+        const cdn = fakeCdn({
+            [`${JSD_DATA}/v1/packages/npm/@x/rtb-react/resolved?specifier=%5E0.1.0`]: `{ "version": "0.1.3" }`,
+            [`${JSD_DATA}/v1/packages/npm/nope/resolved?specifier=%5E9`]: `{ "version": null }`,
+        });
+        const provider = jsDelivrCdn({ versions: {}, origin: JSD, dataOrigin: JSD_DATA });
+
+        expect(await provider.packageDirUrl("@x/rtb-react", "^0.1.0", cdn.fetch)).toBe(`${JSD}/npm/@x/rtb-react@0.1.3/`);
+        // as is => the SW transpiles it, w/ "@keepSource"
+        expect(provider.importMapOnlyModuleUrl(`${JSD}/npm/@x/rtb-react@0.1.3/src/index.ts`)).toBe(`${JSD}/npm/@x/rtb-react@0.1.3/src/index.ts`);
+        await expect(provider.packageDirUrl("nope", "^9", cdn.fetch)).rejects.toThrow(`jsDelivr: no version of "nope" matches "^9"`);
     });
 });

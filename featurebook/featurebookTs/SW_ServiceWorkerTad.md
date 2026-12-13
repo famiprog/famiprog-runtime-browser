@@ -5,6 +5,7 @@ Go to [Featurebook > Index](../FEATUREBOOK.md)
 
 * [`@Scenario` `feature_BOOT()`](#feature_BOOT)
 * [`@Scenario` `feature_TR_transpile_TS_and_TSX()`](#feature_TR_transpile_TS_and_TSX)
+* [`@Scenario` `feature_KS_keep_source()`](#feature_KS_keep_source)
 
 ## Scenarios
 
@@ -51,7 +52,7 @@ already detects the change; and the page that asks is already served by the old 
 needed.
 </details>
 
-## Demo
+## Demo *(for this and for all features from this file)*
 
 ```sh
 yarn demo
@@ -70,12 +71,60 @@ yarn demo
 
 Fetch of files of type `*.ts` and `*.tsx` is intercepted. The original TS(X) content is transpiled. 
 Hence the browser can run the corresponding code.
+</td></tr>
+</table>
 
-## Demo
+<a id="feature_KS_keep_source"></a>
+<table>
+<tr><td> 
 
-```sh
-yarn demo
-# the default page (index.html)
+`@Scenario` `feature_KS_keep_source()`<br />
+</td></tr>
+<tr><td>
+
+Use a comment on top of a top-level function / class (or method of a top level class), e.g.:
+
+```ts
+// @keepSource
+function myFunction() { ... }
+
+// @keepSource
+const myArrow = () => { ... };
+
+// class level => keeps source of the class; not methods!
+// @keepSource
+class MyClass {
+ myMethod() { ... }
+}
+
+class MyOtherClass {
+
+/**
+  * Multiline comment also possible. This keeps the individual method.
+  * Class level & method level can be used together.
+  *
+  * @keepSource
+  *\/ 
+ myMethod() { ... }
+}
 ```
+
+Or use a directive, e.g. `someFile.ts` => all its top-level functions / classes / their methods individually:
+```ts
+"@keepSource"
+
+function myFunction() { ... }
+...
+
+```
+
+Methods: `sourceOf(MyClass.prototype.myMethod)`, `sourceOf(MyClass.myStaticMethod)`. Not supported: the constructor
+(`sourceOf(MyClass)`: the whole class), getters / setters, `#private` methods, arrow function properties
+(`m = () => ...`: created per instance), TS overload signatures (only the implementation).
+
+Via the above, the transpilation adds to those functions (nop for unmarked functions/files): the source code & other stuff. Use w/:
+`sourceOf(fn)` => `{ url, line, text }`. E.g. to show the code of an example next to its rendering.
+
+`fn.toString()` can't: it returns the transpiled code.
 </td></tr>
 </table>

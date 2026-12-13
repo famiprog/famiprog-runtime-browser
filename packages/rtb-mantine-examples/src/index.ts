@@ -1,1 +1,1 @@
-export * from "./ButtonExamples";
+export * from "./ButtonExamples.tsx";

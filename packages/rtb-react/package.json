@@ -1,0 +1,16 @@
+{
+    "name": "rtb-react",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "dependencies": {
+        "react": "^19.3.1",
+        "react-dom": "^19.3.0"
+    },
+    "vendorBundle": {
+        "extraSpecifiers": [
+            "react/jsx-runtime",
+            "react-dom/client"
+        ]
+    }
+}

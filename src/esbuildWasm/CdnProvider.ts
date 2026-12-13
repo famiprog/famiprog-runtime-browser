@@ -7,6 +7,8 @@
 // 3. browser builds (`process.env.NODE_ENV` replaced, `exports` / `browser` conditions applied);
 // 4. CORS headers (for the browser mode).
 // ESM is not required: esbuild converts CommonJS itself.
+//
+// The CDN also serves the "import map only" npm packages, not bundled (see `packageDirUrl()`). Not GitHub deps (to come): via raw GitHub URLs.
 
 /** Fetch as done by the bundler: each URL once, w/ retries and a concurrency limit. */
 export type CdnFetch = (url: string) => Promise<Response>;
@@ -21,6 +23,19 @@ export interface CdnProvider {
     resolve(path: string, importerUrl: string): string;
     /** For the duplicates check; `undefined` if the URL is not a module of an exact package version (e.g. a stub). */
     packageOf(url: string): PackageVersion | undefined;
+
+    // "Import map only" npm packages (see packageJsonTree.ts): NOT bundled, but imported from the CDN, via the import map
+
+    /**
+     * E.g. ("rtb-react", "^0.1.0") => "https://cdn.jsdelivr.net/npm/rtb-react@0.1.3/": the dir of the exact version, w/ the files as
+     * published (its package.json is read from here). Exact => immutable (cacheable), and its relative imports stay in that version.
+     */
+    packageDirUrl(name: string, range: string, fetch: CdnFetch): Promise<string>;
+    /**
+     * A file of `packageDirUrl()` (e.g. the entry) => the URL to put in the import map. Its bare imports (e.g. "react") must
+     * stay bare, so they go through the import map, to the bundle (else e.g. 2 Reacts => broken hooks).
+     */
+    importMapOnlyModuleUrl(fileUrl: string): string;
 }
 
 export interface PackageVersion {

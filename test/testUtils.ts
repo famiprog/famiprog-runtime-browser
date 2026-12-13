@@ -10,9 +10,9 @@ export function firstPageErrorOf(page: Page): Promise<never> {
     return firstPageError;
 }
 
-/** Waits until the page (`demo/App.tsx`) shows "Hello world!". Fails fast on the 1st error in the page. */
+/** Waits until the page (`demo/src/App.tsx`) shows "Hello world!". Fails fast on the 1st error in the page. */
 export async function expectHelloWorld(page: Page, firstPageError: Promise<never>) {
-    // generous timeout: SWC WASM (and maybe React) are downloaded from esm.sh
+    // generous timeout: SWC WASM (from esm.sh) and maybe React (from jsDelivr) are downloaded
     await Promise.race([
         expect(page.getByTestId("hello")).toHaveText("Hello world!", { timeout: 30_000 }),
         firstPageError,

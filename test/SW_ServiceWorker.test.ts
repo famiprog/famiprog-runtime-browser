@@ -4,6 +4,7 @@ import { expectHelloWorld, firstPageErrorOf } from "./testUtils";
 
 export let test_feature_TR_transpile_TS_and_TSX: any;
 export let test_feature_BOOT_stale_SW: any;
+export let test_feature_KS_keep_source: any;
 
 test.describe("SW_ServiceWorker", () => {
 
@@ -45,7 +46,7 @@ test.describe("SW_ServiceWorker", () => {
 
         // WHEN4
         const response = await page.evaluate(async () => {
-            const r = await fetch("./App.tsx");
+            const r = await fetch("./src/App.tsx");
             return { contentType: r.headers.get("Content-Type"), text: await r.text() };
         });
         // THEN4
@@ -97,5 +98,93 @@ test.describe("SW_ServiceWorker", () => {
         // THEN1
         expect(consoleMessages).toContain("serviceWorkerBoot: new SW version => reload");
         expect(navigations).toBe(2);
+    });
+
+    /**
+     * ## GWT
+     *
+     * * GIVEN `demo/`, served by the local SW:
+     *   * `src/hello.ts`: the directive `"@keepSource"` at its top (after comments) => the whole file;
+     *   * `src/App.tsx`: only `Counter` is marked, by a comment `/** @keepSource ... *\/` before it (w/ non-ASCII text);
+     *   * `src/keepSourceClasses.ts`: a marked class; methods marked individually (instance, static, a getter)
+     * * WHEN the page is opened
+     * * THEN1 (per function) the page shows the original source of `Counter` (TS types, the comment inside; w/o the marker comment) and its location
+     * * WHEN2 the page imports these files (the instances already loaded, or loaded now), and calls `sourceOf()` on their exports / methods
+     * * THEN2 (whole file) the functions, the class and its methods of `hello.ts` have their source, w/ URL and line; not:
+     *   the other exports (a string), the getter
+     * * THEN3 (per function) the unmarked `App` doesn't
+     * * THEN4 (class / method level) a marked class: the class, not its methods; methods marked individually (instance,
+     *   static): the method, not the class nor the other methods; a marked getter: nothing
+     */
+    test_feature_KS_keep_source = test("feature_KS_keep_source", async ({ page }) => {
+        new SW_ServiceWorkerTad().feature_KS_keep_source();
+        const firstPageError = firstPageErrorOf(page);
+
+        // WHEN
+        await page.goto("/demo/");
+        await expectHelloWorld(page, firstPageError);
+
+        // THEN1
+        await expect(page.getByTestId("counter-source")).toHaveText(/^function Counter\(\{ label, step = 1 \}: CounterProps\) \{\r?\n    \/\/ This comment will be seen in the browser\r?\n    const \[count, setCount\] = useState<number>\(0\);[\s\S]*\n\}$/);
+        await expect(page.getByTestId("counter-source-location")).toHaveText(/\/demo\/src\/App\.tsx:12$/);
+
+        // WHEN2
+        const result = await page.evaluate(async () => {
+            const { sourceOf } = await import("/src/serviceWorker/keepSource.js" as string);
+            const hello = await import("/demo/src/hello.ts" as string);
+            const app = await import("/demo/src/App.tsx" as string);
+            const classes = await import("/demo/src/keepSourceClasses.ts" as string);
+            // the text is the file as served; w/ CRLF if checked out so (e.g. Windows)
+            const src = (fn: any) => {
+                const source = sourceOf(fn);
+                return source ? { ...source, text: source.text.replaceAll("\r\n", "\n") } : null;
+            };
+            const getter = (cls: any, name: string) => Object.getOwnPropertyDescriptor(cls.prototype, name)!.get;
+            return {
+                hello: Object.fromEntries(Object.entries(hello).map(([k, v]) => [k, src(v)])),
+                helloMethods: {
+                    greet: src(hello.Greeter.prototype.greet),
+                    create: src(hello.Greeter.create),
+                    upperName: src(getter(hello.Greeter, "upperName")),
+                },
+                app: Object.fromEntries(Object.entries(app).map(([k, v]) => [k, src(v)])),
+                classes: {
+                    MarkedClass: src(classes.MarkedClass),
+                    "MarkedClass.notMarked": src(classes.MarkedClass.prototype.notMarked),
+                    ClassWithMarkedMethods: src(classes.ClassWithMarkedMethods),
+                    "ClassWithMarkedMethods.marked": src(classes.ClassWithMarkedMethods.prototype.marked),
+                    "ClassWithMarkedMethods.staticMarked": src(classes.ClassWithMarkedMethods.staticMarked),
+                    "ClassWithMarkedMethods.notMarked": src(classes.ClassWithMarkedMethods.prototype.notMarked),
+                    "ClassWithMarkedMethods.value": src(getter(classes.ClassWithMarkedMethods, "value")),
+                },
+            };
+        });
+
+        const url = expect.stringMatching(/\/demo\/src\/hello\.ts$/);
+        // THEN2
+        expect(result.hello).toEqual({
+            DEFAULT_NAME: null,
+            hello: { url, line: 8, text: "export function hello(name: string): string {\n    const message: string = `Hello ${name}!`;\n    console.log(message);\n    return message;\n}" },
+            shout: { url, line: 14, text: "export const shout = (name: string): string => hello(name).toUpperCase();" },
+            Greeter: { url, line: 16, text: expect.stringMatching(/^export class Greeter \{\n[\s\S]*\n\}$/) },
+        });
+        expect(result.helloMethods).toEqual({
+            greet: { url, line: 19, text: "greet(): string {\n        return hello(this.name);\n    }" },
+            create: { url, line: 23, text: "static create(): Greeter {\n        return new Greeter(DEFAULT_NAME);\n    }" },
+            upperName: null,
+        });
+        // THEN3
+        expect(result.app).toEqual({ default: null });
+        // THEN4
+        const classesUrl = expect.stringMatching(/\/demo\/src\/keepSourceClasses\.ts$/);
+        expect(result.classes).toEqual({
+            MarkedClass: { url: classesUrl, line: 5, text: "export class MarkedClass {\n    notMarked(): number {\n        return 1;\n    }\n}" },
+            "MarkedClass.notMarked": null,
+            ClassWithMarkedMethods: null,
+            "ClassWithMarkedMethods.marked": { url: classesUrl, line: 17, text: "marked(): string {\n        return \"marked\";\n    }" },
+            "ClassWithMarkedMethods.staticMarked": { url: classesUrl, line: 22, text: "static staticMarked(): string {\n        return \"static\";\n    }" },
+            "ClassWithMarkedMethods.notMarked": null,
+            "ClassWithMarkedMethods.value": null,
+        });
     });
 });

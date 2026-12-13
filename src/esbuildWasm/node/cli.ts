@@ -1,13 +1,13 @@
-// Usage: yarn bundle-vendor <package.json> <outDir> [--cdn esmsh|jsDelivr] [--dev] [--verbose]
+// Usage: yarn bundle-vendor <package.json> <outDir> [--cdn jsDelivr|esmsh] [--dev] [--verbose]
 // E.g.   yarn bundle-vendor demo/package.json demo/vendor-bundle-esmsh --cdn esmsh
 import { parseArgs } from "node:util";
-import { CDNS, type CdnName } from "../vendorPackageJson.ts";
+import { CDNS, DEFAULT_CDN, type CdnName } from "../vendorPackageJson.ts";
 import { bundleVendorToDir, stopEsbuild } from "./bundleVendorToDir.ts";
 
 const { positionals, values } = parseArgs({
     allowPositionals: true,
     options: {
-        cdn: { type: "string", default: "esmsh" },
+        cdn: { type: "string", default: DEFAULT_CDN },
         dev: { type: "boolean", default: false },
         verbose: { type: "boolean", default: false },
     },
