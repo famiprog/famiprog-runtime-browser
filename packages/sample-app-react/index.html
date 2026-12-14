@@ -14,8 +14,10 @@
         const { ensureSwInstalledAndDepsBundledAndRun } = await import("../../src/serviceWorker/serviceWorkerBoot.js");
 
         await ensureSwInstalledAndDepsBundledAndRun({
+            // Dev, in the workspace of famiprog-runtime-browser => the deps from its node_modules (=> rtb-*: their local sources)
+            nodeModules: "../../node_modules/",
             app: async () => {
-                (await import("rtb-mantine-examples")).RuntimeBrowserMantine;
+                (await import("rtb-mantine")).RuntimeBrowserMantine;
                 (await import("rtb-react")).RuntimeBrowserReact.runEditorOrMain();
             },
         });

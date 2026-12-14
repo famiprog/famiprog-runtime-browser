@@ -1,5 +1,5 @@
 {
-    "name": "rtb-mantine-examples",
+    "name": "rtb-mantine",
     "version": "0.1.0",
     "private": true,
     "type": "module",
@@ -7,18 +7,18 @@
         ".": "./src/index.ts"
     },
     "scripts": {
-        "preview-in-vscode": "http-server node_modules/@famiprog/webview-add-ui-app/dist -c-1 -p 5190 -o"
+        "preview-in-vscode": "http-server ../../node_modules/@famiprog/webview-add-ui-app/dist -c-1 -p 5190 -o"
     },
     "dependencies": {
         "@mantine/core": "^9.9.1",
-        "rtb-react": "link:../rtb-react"
+        "rtb-react": "^0.1.0"
     },
     "devDependencies": {
         "@famiprog/webview-add-ui-app": "link:../../../famiprog-spec/famiprog-vscode2/webview-add-ui-app",
         "http-server": "^14.1.1"
     },
     "devDependencies/comments": {
-        "@famiprog/webview-add-ui-app": "The Add modal of VS Code, bundled (its dist/ must be built: `npm run build` in it). Its previews (iframes) load http://127.0.0.1:5500/famiprog-runtime-browser/packages/rtb-mantine-examples/... (hardcoded) => serve the parent of famiprog-runtime-browser at :5500, e.g. VS Code's Live Server."
+        "@famiprog/webview-add-ui-app": "The Add modal of VS Code, bundled (its dist/ must be built: `npm run build` in it). Its previews (iframes) load http://127.0.0.1:5500/famiprog-runtime-browser/packages/rtb-mantine/... (hardcoded) => serve the parent of famiprog-runtime-browser at :5500, e.g. VS Code's Live Server."
     },
     "vendorBundle": {
         "assets": [

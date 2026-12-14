@@ -1,5 +1,5 @@
 import type { test_feature_IMO_e2e, test_feature_IMO_npm_e2e, test_feature_M_main_e2e, test_feature_UBC_e2e } from "../../test/ESW_EsbuildWasm.test";
-import type { test_entryOf, test_resolvePackageJsonTree, test_resolvePackageJsonTree_npm, test_resolvePackageJsonTree_order, test_resolvePackageJsonTree_ranges, test_resolvePackageJsonTree_unsupported } from "../../test/packageJsonTree.test";
+import type { test_entryOf, test_resolvePackageJsonTree, test_resolvePackageJsonTree_npm, test_resolvePackageJsonTree_order, test_resolvePackageJsonTree_ranges, test_resolvePackageJsonTree_unsupported, test_resolvePackageJsonTree_nodeModules, test_resolvePackageJsonTree_nodeModules_optIn } from "../../test/packageJsonTree.test";
 import type { test_assetsOf, test_importMapOf, test_importMapOf_dirUrl_without_slash, test_specifiersOf } from "../../test/vendorPackageJson.test";
 import type { test_bundleVendor_cjs, test_bundleVendor_duplicates, test_bundleVendor_layout, test_bundleVendor_redirect, test_bundleVendor_retry, test_bundleVendor_esbuildOptions } from "../../test/bundleVendor.test";
 import type { test_cacheKeyOf } from "../../test/vendorBundleCache.test";
@@ -125,8 +125,9 @@ export class ESW_EsbuildWasmTad {
     /**
      * This applies only to (UBC), i.e. in browser: bundle, cache, generate import map.
      * 
-     * Dependencies of type **"import map only"** are 1/ local ones (`link:` / `file:`, as for Yarn / npm => in Node mode), or 2/ 
-     * from npm, w/ a `vendorBundle` section in their `package.json` (even empty). 
+     * Dependencies of type **"import map only"**: w/ a `vendorBundle` section in their `package.json` (even empty). They come from
+     * npm (CDN), or from `node_modules` (Node mode, see below). Dependencies are declared w/ semver ranges only (no `link:` / `file:`:
+     * a workspace + Node mode do that job). 
      * 
      * TLDR: **import map only** deps allow transitive deps in browser mode. E.g.:
      * * `rtb-react` depends on `react`
@@ -162,11 +163,56 @@ export class ESW_EsbuildWasmTad {
      * * **Version conflicts:** when two packages ask for different ranges of the same dependency, the one declared closest to the app wins, and the other gives a warning. You get one React.
      * * **Import map only packages' own "import map only" dependencies:** they're also import map only, not bundled. Only their third-party dependencies are bundled.
      * 
+     * ## Node mode
+     * 
+     * Useful during the dev for `famiprog-runtime-browser`. It uses `workspaces`, so there are links between them. We want to reproduce
+     * the link behavior in the runtime as well. Hence the runtime follows the dirs on disk (via HTTP: the dev server must serve
+     * `node_modules` and follow the symlinks; Live Server and `http-server` do).
+     * 
+     * It's opt in. We avoid auto discovery, which would imply a lot of trials/errors/404. Not OK for prod (which will be 99%+ of the time).
+     * 
+     * <details>
+     * 
+     * For setup:
+     * * `famiprog-runtime-browser/packages`
+     *   * `rtb-react`
+     *   * `rtb-mantine` (references `rtb-react`)
+     *   * `sample-app-react` (references `rtb-mantine`)
+     * * `famiprog-runtime-browser/node_modules`
+     *   * we have again the 3 dirs, linked
+     * 
+     * Opted in/ activate the mode w/ 1 arg: `nodeModules`, the root `node_modules` dir, relative to the app's dir:
+     * * `nodeModules: "../../node_modules/"` => the workspace's one (here: `famiprog-runtime-browser/node_modules/`);
+     * * `nodeModules: "./node_modules/"` => a standalone install (no workspace);
+     * * not given => CDN mode.
+     * 
+     * The arg is in the app's `index.html` => an app that is both developed in a workspace and deployed needs a different `index.html` for each.
+     * 
+     * For each dep, it is looked for in 2 places: next to the dependent (not necessarily the app), then in the root `node_modules`.
+     * E.g. `sample-app-react` -> dep `rtb-mantine`:
+     * * `famiprog-runtime-browser/packages/sample-app-react/node_modules/rtb-mantine/package.json`
+     *   * either no workspace or maybe it's there (and not in the workspace) because version conflict
+     * * `famiprog-runtime-browser/node_modules/rtb-mantine/package.json`
+     * 
+     * One level deeper, `rtb-mantine` (reached via the root `node_modules`) -> dep `rtb-react`:
+     * * `famiprog-runtime-browser/node_modules/rtb-mantine/node_modules/rtb-react/package.json`
+     * * `famiprog-runtime-browser/node_modules/rtb-react/package.json`
+     * 
+     * Not found in either => error. No fallback to the CDN: it would hide a missing `yarn install`.
+     * 
+     * What comes from `node_modules`:
+     * * the import map only packages (e.g. `rtb-*`) => imported from there, i.e. their local sources, via the symlinks;
+     * * the third-party ones (e.g. `react`, `@mantine/core`) => only their version (the installed one, as in `yarn.lock`, not the
+     *   range); they are still bundled from the CDN.
+     * 
+     * </details>
+     * 
      * ## Demo
      * 
      * ```sh
      * yarn serve
-     * # Go to /packages/rtb-mantine-sample/
+     * # Go to /packages/sample-app-react/  (the app)
+     * # Go to /packages/sample-app-react/?editScreen=src/DemoKeepSource.tsx  (an example from rtb-mantine + its source)
      * ```
      */
     @Scenario
@@ -181,6 +227,8 @@ export class ESW_EsbuildWasmTad {
         testedBy<typeof test_resolvePackageJsonTree_ranges>();
         testedBy<typeof test_resolvePackageJsonTree_unsupported>();
         testedBy<typeof test_entryOf>();
+        testedBy<typeof test_resolvePackageJsonTree_nodeModules>();
+        testedBy<typeof test_resolvePackageJsonTree_nodeModules_optIn>();
     }
 
 }

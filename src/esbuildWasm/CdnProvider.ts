@@ -8,7 +8,8 @@
 // 4. CORS headers (for the browser mode).
 // ESM is not required: esbuild converts CommonJS itself.
 //
-// The CDN also serves the "import map only" npm packages, not bundled (see `packageDirUrl()`). Not GitHub deps (to come): via raw GitHub URLs.
+// The CDN also serves the "import map only" npm packages, not bundled (see `packageDirUrl()`); but not in "node_modules" mode
+// (see packageJsonTree.ts). Not GitHub deps (to come): via raw GitHub URLs.
 
 /** Fetch as done by the bundler: each URL once, w/ retries and a concurrency limit. */
 export type CdnFetch = (url: string) => Promise<Response>;

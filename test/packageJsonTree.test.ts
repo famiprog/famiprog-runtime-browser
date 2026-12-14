@@ -10,6 +10,8 @@ export let test_resolvePackageJsonTree_ranges: any;
 export let test_resolvePackageJsonTree_order: any;
 export let test_resolvePackageJsonTree_unsupported: any;
 export let test_entryOf: any;
+export let test_resolvePackageJsonTree_nodeModules: any;
+export let test_resolvePackageJsonTree_nodeModules_optIn: any;
 
 const H = "http://host/packages/";
 /** The fake npm CDN */
@@ -37,25 +39,25 @@ test.describe("packageJsonTree", () => {
     /**
      * ## GWT
      *
-     * * GIVEN app -> `link:../examples` (+ `file:../examples/` again, w/ a trailing /) -> `link:../react-base`; react-base has
-     *   only deps (no entry); the `vendorBundle` sections are spread over the 3; the range deps are third party (no `vendorBundle`)
+     * * GIVEN app -> `"my-examples": "^0.1.0"` -> `"react-base": "^0.1.0"` (both import map only: w/ `vendorBundle`); react-base has
+     *   only deps (no entry); the `vendorBundle` sections are spread over the 3; the other range deps are third party (no `vendorBundle`)
      * * WHEN resolving the tree of the app
      * * THEN the ranges and the `vendorBundle` sections of all the packages are merged; each package.json is fetched once
      * * THEN the import map only deps w/ an entry are in the import map, w/ an absolute URL; the key = the name used by the dependent
      */
-    test_resolvePackageJsonTree = test("resolvePackageJsonTree(): local deps, recursively", async () => {
+    test_resolvePackageJsonTree = test("resolvePackageJsonTree(): import map only deps, recursively", async () => {
         new ESW_EsbuildWasmTad().feature_IMO_import_map_only_dependencies();
         const { fetch, fetched } = fakeFetchJson({
             [`${H}app/package.json`]: {
-                dependencies: { "my-examples": "link:../examples", "lodash": "^4" },
+                dependencies: { "my-examples": "^0.1.0", "lodash": "^4" },
                 vendorBundle: { assets: ["water.css/out/water.css"] },
             },
-            [`${H}examples/package.json`]: {
+            [`${NPM}my-examples@1.0.0/package.json`]: {
                 exports: { ".": "./src/index.ts" },
-                dependencies: { "@mantine/core": "^9.9.1", "react-base": "link:../react-base", "again": "file:../examples/" },
+                dependencies: { "@mantine/core": "^9.9.1", "react-base": "^0.1.0" },
                 vendorBundle: { assets: ["@mantine/core/styles.css"] },
             },
-            [`${H}react-base/package.json`]: {
+            [`${NPM}react-base@1.0.0/package.json`]: {
                 dependencies: { "react": "^19.3.1", "react-dom": "^19.3.0" },
                 vendorBundle: { extraSpecifiers: ["react/jsx-runtime", "react-dom/client"] },
             },
@@ -71,26 +73,30 @@ test.describe("packageJsonTree", () => {
                 assets: ["water.css/out/water.css", "@mantine/core/styles.css"],
             },
         });
-        expect(fetched.filter(u => u.startsWith(H))).toEqual([`${H}app/package.json`, `${H}examples/package.json`, `${H}react-base/package.json`]);
-        expect(tree.importMapOnlyImports).toEqual({ "my-examples": `${H}examples/src/index.ts` });
+        expect(fetched.filter(u => u.endsWith("/package.json"))).toEqual([`${H}app/package.json`,
+            `${NPM}my-examples@1.0.0/package.json`, `${NPM}lodash@1.0.0/package.json`,
+            `${NPM}@mantine/core@1.0.0/package.json`, `${NPM}react-base@1.0.0/package.json`,
+            `${NPM}react@1.0.0/package.json`, `${NPM}react-dom@1.0.0/package.json`]);
+        expect(tree.importMapOnlyImports).toEqual({ "my-examples": `${NPM}my-examples@1.0.0/src/index.ts?imo` });
         expect(tree.warnings).toEqual([]);
+        expect(tree.source).toBe("cdn");
     });
 
     /**
      * ## GWT
      *
-     * * GIVEN app -> `link:../examples` -> `"react-base": "^0.1.0"` (from npm; has `vendorBundle` => import map only; has an entry), which
+     * * GIVEN app -> `"examples": "^0.1.0"` (import map only) -> `"react-base": "^0.1.0"` (has `vendorBundle` => import map only; has an entry), which
      *   -> `"react-base-helpers": "^2"` (npm; import map only, w/ an empty `vendorBundle`) and react (npm; third party)
      * * WHEN resolving the tree
      * * THEN the npm packages w/ `vendorBundle` are NOT bundled: in the import map, w/ the URL of their entry on the CDN
-     *   (exact version; as given by `CdnProvider.importMapOnlyModuleUrl()`; the local ones: not); their deps and `vendorBundle` sections are taken into account, as for the local ones
+     *   (exact version; as given by `CdnProvider.importMapOnlyModuleUrl()`); their deps and `vendorBundle` sections are taken into account
      * * THEN the third party ones => bundled
      */
-    test_resolvePackageJsonTree_npm = test("resolvePackageJsonTree(): npm deps w/ vendorBundle = import map only => not bundled, as the local ones", async () => {
+    test_resolvePackageJsonTree_npm = test("resolvePackageJsonTree(): npm deps w/ vendorBundle = import map only => not bundled", async () => {
         new ESW_EsbuildWasmTad().feature_IMO_import_map_only_dependencies();
         const { fetch } = fakeFetchJson({
-            [`${H}app/package.json`]: { dependencies: { "examples": "link:../examples" } },
-            [`${H}examples/package.json`]: { exports: "./src/index.ts", dependencies: { "react-base": "^0.1.0" } },
+            [`${H}app/package.json`]: { dependencies: { "examples": "^0.1.0" } },
+            [`${NPM}examples@1.0.0/package.json`]: { exports: "./src/index.ts", dependencies: { "react-base": "^0.1.0" }, vendorBundle: {} },
             [`${NPM}react-base@1.0.0/package.json`]: {
                 exports: { ".": "./src/index.ts" },
                 dependencies: { "react": "^19.3.1", "react-base-helpers": "^2" },
@@ -104,7 +110,7 @@ test.describe("packageJsonTree", () => {
 
         expect(tree.vendor).toEqual({ dependencies: { "react": "^19.3.1" }, vendorBundle: { extraSpecifiers: ["react/jsx-runtime"] } });
         expect(tree.importMapOnlyImports).toEqual({
-            "examples": `${H}examples/src/index.ts`,
+            "examples": `${NPM}examples@1.0.0/src/index.ts?imo`,
             "react-base": `${NPM}react-base@1.0.0/src/index.ts?imo`,
             "react-base-helpers": `${NPM}react-base-helpers@1.0.0/helpers.ts?imo`,
         });
@@ -113,15 +119,15 @@ test.describe("packageJsonTree", () => {
     /**
      * ## GWT
      *
-     * * GIVEN app: react ^19.3.1; its local dep: react ^18 (other range) and react-dom ^19.3.0
+     * * GIVEN app: react ^19.3.1; its import map only dep: react ^18 (other range) and react-dom ^19.3.0
      * * WHEN resolving the tree
      * * THEN the app's range is kept (closer to the app), w/ a warning; react-dom: from the dep
      */
     test_resolvePackageJsonTree_ranges = test("resolvePackageJsonTree(): one range per package; the closest to the app wins", async () => {
         new ESW_EsbuildWasmTad().feature_IMO_import_map_only_dependencies();
         const { fetch } = fakeFetchJson({
-            [`${H}app/package.json`]: { dependencies: { react: "^19.3.1", lib: "link:../lib" } },
-            [`${H}lib/package.json`]: { main: "index.js", dependencies: { "react": "^18", "react-dom": "^19.3.0" } },
+            [`${H}app/package.json`]: { dependencies: { react: "^19.3.1", lib: "^1" } },
+            [`${NPM}lib@1.0.0/package.json`]: { main: "index.js", dependencies: { "react": "^18", "react-dom": "^19.3.0" }, vendorBundle: {} },
             ...thirdParty("react", "react-dom"),
         });
 
@@ -129,24 +135,22 @@ test.describe("packageJsonTree", () => {
 
         expect(tree.vendor).toEqual({ dependencies: { "react": "^19.3.1", "react-dom": "^19.3.0" } });
         expect(tree.warnings).toEqual([`"react": "^18" (from lib) ignored; using "^19.3.1" (from the app)`]);
-        expect(tree.importMapOnlyImports).toEqual({ lib: `${H}lib/index.js` });
+        expect(tree.importMapOnlyImports).toEqual({ lib: `${NPM}lib@1.0.0/index.js?imo` });
     });
 
     /**
      * ## GWT
      *
-     * * GIVEN a dep `github:...` / `org/repo`; or a `link:` to a dir w/o package.json
+     * * GIVEN a dep `link:` / `file:` (no longer supported: a workspace + node_modules mode instead), `github:...`, `org/repo`...
      * * WHEN resolving the tree
      * * THEN an error, that names the package and the dep
      */
-    test_resolvePackageJsonTree_unsupported = test("resolvePackageJsonTree(): unsupported specs; missing package.json", async () => {
+    test_resolvePackageJsonTree_unsupported = test("resolvePackageJsonTree(): unsupported specs", async () => {
         new ESW_EsbuildWasmTad().feature_IMO_import_map_only_dependencies();
-        for (const spec of ["github:org/repo#main", "org/repo", "git+https://github.com/org/repo.git", "npm:react@19"]) {
+        for (const spec of ["link:../lib", "file:../lib", "github:org/repo#main", "org/repo", "git+https://github.com/org/repo.git", "npm:react@19"]) {
             const { fetch } = fakeFetchJson({ [`${H}app/package.json`]: { dependencies: { x: spec } } });
             await expect(resolvePackageJsonTree(`${H}app/package.json`, fetch, cdn)).rejects.toThrow(`the app: dependency "x": "${spec}" is not supported`);
         }
-        const { fetch } = fakeFetchJson({ [`${H}app/package.json`]: { dependencies: { x: "link:../missing" } } });
-        await expect(resolvePackageJsonTree(`${H}app/package.json`, fetch, cdn)).rejects.toThrow(`Cannot read ${H}missing/package.json (HTTP 404)`);
     });
 
     /**
@@ -168,6 +172,80 @@ test.describe("packageJsonTree", () => {
         const tree = await resolvePackageJsonTree(`${H}app/package.json`, fetch, slowCdn);
 
         expect(Object.keys(tree.vendor.dependencies)).toEqual(["a", "b", "c"]);
+    });
+
+    /**
+     * ## GWT
+     *
+     * * GIVEN a monorepo w/ workspaces, installed: app -> `"examples": "^0.1.0"`
+     *   (import map only) -> `"react-base": "^0.1.0"` (import map only) and third party ones; all hoisted in the root
+     *   node_modules, except: `tiny`, a conflicting version => nested in node_modules/examples/node_modules; and `lodash`,
+     *   the app's 1st dep, also has a conflicting version => a copy in the app's own node_modules
+     * * WHEN resolving the tree, w/ `nodeModules: "../../node_modules/"` (relative to the app)
+     * * THEN node_modules mode: the import map only ones => their entry in node_modules (not the CDN); the third party ones =>
+     *   the installed version (not the range); the nested copies win over the hoisted ones; the CDN is never asked
+     */
+    test_resolvePackageJsonTree_nodeModules = test("resolvePackageJsonTree(): node_modules mode (e.g. a workspace)", async () => {
+        new ESW_EsbuildWasmTad().feature_IMO_import_map_only_dependencies();
+        const R = "http://host/repo/";
+        const NM = `${R}node_modules/`;
+        const { fetch } = fakeFetchJson({
+            [`${R}packages/app/package.json`]: { name: "app", dependencies: { "lodash": "^4", "examples": "^0.1.0" } },
+            [`${NM}examples/package.json`]: {
+                name: "examples", version: "0.1.0", exports: { ".": "./src/index.ts" },
+                dependencies: { "react-base": "^0.1.0", "tiny": "^2" }, vendorBundle: { assets: ["x.css"] },
+            },
+            [`${NM}examples/node_modules/tiny/package.json`]: { name: "tiny", version: "2.0.1" },
+            [`${R}packages/app/node_modules/lodash/package.json`]: { name: "lodash", version: "4.0.0" },
+            [`${NM}tiny/package.json`]: { name: "tiny", version: "1.0.0" },
+            [`${NM}react-base/package.json`]: {
+                name: "react-base", version: "0.1.0", exports: "./src/index.ts",
+                dependencies: { "react": "^19.3.1" }, vendorBundle: { extraSpecifiers: ["react/jsx-runtime"] },
+            },
+            [`${NM}lodash/package.json`]: { name: "lodash", version: "4.17.21" },
+            [`${NM}react/package.json`]: { name: "react", version: "19.3.2" },
+        });
+        const noCdn = fakeCdnProvider(async name => { throw new Error(`CDN asked for ${name}`); });
+
+        const tree = await resolvePackageJsonTree(`${R}packages/app/package.json`, fetch, noCdn, "../../node_modules");
+
+        expect(tree.source).toBe("node_modules");
+        expect(tree.nodeModulesUrl).toBe(NM);
+        expect(tree.importMapOnlyImports).toEqual({
+            "examples": `${NM}examples/src/index.ts`,
+            "react-base": `${NM}react-base/src/index.ts`,
+        });
+        expect(tree.vendor).toEqual({
+            dependencies: { "lodash": "4.0.0", "tiny": "2.0.1", "react": "19.3.2" },
+            vendorBundle: { extraSpecifiers: ["react/jsx-runtime"], assets: ["x.css"] },
+        });
+    });
+
+    /**
+     * ## GWT
+     *
+     * * GIVEN an app, installed (react in its node_modules)
+     * * WHEN resolving its tree w/o `nodeModules`
+     * * THEN CDN mode: node_modules not even looked at (opt in, no auto discovery => no 404s in prod)
+     * * WHEN w/ `nodeModules: "./node_modules/"` (standalone install), and a dep missing from node_modules
+     * * THEN an error, that names the dep and where it was looked for; no fallback to the CDN
+     */
+    test_resolvePackageJsonTree_nodeModules_optIn = test("resolvePackageJsonTree(): node_modules mode is opt in; a missing dep => error", async () => {
+        new ESW_EsbuildWasmTad().feature_IMO_import_map_only_dependencies();
+        const R = "http://host/repo/";
+        const { fetch, fetched } = fakeFetchJson({
+            [`${R}app/package.json`]: { dependencies: { react: "^19", missing: "^1" } },
+            [`${R}app/node_modules/react/package.json`]: { name: "react", version: "19.3.2" },
+            ...thirdParty("react", "missing"),
+        });
+
+        const tree = await resolvePackageJsonTree(`${R}app/package.json`, fetch, cdn);
+        expect(tree.source).toBe("cdn");
+        expect(tree.vendor.dependencies).toEqual({ react: "^19", missing: "^1" });
+        expect(fetched.filter(u => u.includes("/node_modules/"))).toEqual([]);
+
+        await expect(resolvePackageJsonTree(`${R}app/package.json`, fetch, cdn, "./node_modules/")).rejects.toThrow(
+            `the app: dependency "missing" not found in node_modules (looked in: ${R}app/node_modules/missing/package.json)`);
     });
 
     test_entryOf = test("entryOf(): exports (string, \".\", conditions), else main", () => {

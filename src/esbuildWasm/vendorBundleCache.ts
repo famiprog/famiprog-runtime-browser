@@ -101,6 +101,11 @@ export interface BootWithVendorBundleOptions {
     app: () => Promise<unknown>;
     /** Relative to the page; default "./vendor-bundle-browser/". Must match the `data-dir` of vendorImportMap.js */
     dirUrl?: string;
+    /**
+     * "node_modules" mode, opt in (see packageJsonTree.ts): the root node_modules, relative to the app's package.json, e.g.
+     * "../../node_modules/" (a workspace) or "./node_modules/" (standalone install). Not given => CDN mode
+     */
+    nodeModules?: string;
     /** For the bundle, and for the import map only npm packages (see packageJsonTree.ts; "@keepSource" there: only w/ jsDelivr). Default: jsDelivr */
     cdn?: CdnName;
     /** See `bundleVendor()`, e.g. `{ sourcemap: true }`. Part of the cache key */
@@ -113,7 +118,7 @@ export interface BootWithVendorBundleOptions {
  * deps (else: stores it for vendorImportMap.js + reloads); adds the CSS assets; then runs the app. `?rebundle` in the page
  * URL => ignore the cache.
  */
-export async function bootWithVendorBundle({ packageJsonUrl = "./package.json", app, dirUrl: dir = `./${DIR}/`, cdn = DEFAULT_CDN, esbuildOptions }: BootWithVendorBundleOptions) {
+export async function bootWithVendorBundle({ packageJsonUrl = "./package.json", app, nodeModules, dirUrl: dir = `./${DIR}/`, cdn = DEFAULT_CDN, esbuildOptions }: BootWithVendorBundleOptions) {
     const dirUrl = new URL(dir, location.href);
     const status = showStatus("Checking the libraries...");
     let packageJson: VendorPackageJson, importMapOnlyImports: Record<string, string>, meta: VendorBundleMeta, fromCache: boolean;
@@ -122,13 +127,19 @@ export async function bootWithVendorBundle({ packageJsonUrl = "./package.json", 
             // import map only, local: may change at any time; CDN: immutable (exact version), or short-lived (range => version)
             url => fetch(url, { cache: new URL(url).origin === location.origin ? "no-store" : "default" }),
             // only for the import map only npm packages => `versions` not needed (that's for the bundle)
-            CDNS[cdn]({}, false));
+            CDNS[cdn]({}, false),
+            nodeModules);
         for (const w of tree.warnings) console.warn(`vendor bundle: ${w}`);
+        // See packageJsonTree.ts
+        const sourceText = tree.source === "node_modules"
+            ? `node_modules mode: the packages and their versions from ${tree.nodeModulesUrl}; the third party ones bundled from the CDN`
+            : "CDN mode: the packages from the CDN";
+        console.log(`vendor bundle: ${sourceText}`);
         ({ vendor: packageJson, importMapOnlyImports } = tree);
         ({ fromCache, meta } = await ensureVendorBundle({
             packageJson, dirUrl, cdn, esbuildOptions,
             rebundle: new URLSearchParams(location.search).has("rebundle"),
-            onRequest: n => status.textContent = `Preparing the libraries (only the 1st time)...\n${n} files downloaded`,
+            onRequest: n => status.textContent = `Preparing the libraries (only the 1st time)...\n${n} files downloaded\n\n${sourceText}`,
         }));
         console.log(`vendor bundle: ${fromCache ? "from cache" : "bundled"}`, meta);
         sessionStorage.removeItem(SW_RELOAD);

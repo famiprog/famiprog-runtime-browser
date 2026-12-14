@@ -173,16 +173,18 @@ test.describe("ESW_EsbuildWasm", () => {
     /**
      * ## GWT
      *
-     * * GIVEN `packages/rtb-mantine-sample`: its package.json declares only `"rtb-mantine-examples": "link:../rtb-mantine-examples"`,
-     *   which declares `@mantine/core` + `"rtb-react": "link:../rtb-react"`, which declares `react`, `react-dom` + their
-     *   `extraSpecifiers`; no `importmap-extra` in its index.html. Its App.tsx imports `rtb-mantine-examples`, `@mantine/core`,
-     *   `react-dom/client` and shows each example + its source (`sourceOf()`, i.e. "@keepSource")
-     * * WHEN the page is opened
-     * * THEN the examples are rendered w/ Mantine (=> the deps of the whole tree were bundled and are in the import map)
-     * * THEN their source is shown (=> `rtb-mantine-examples` is not bundled: imported via the import map, transpiled by the SW)
-     * * THEN the 3 package.json were read; nothing from `packages/*\/node_modules`
+     * * GIVEN `packages/sample-app-react`: its package.json declares only `"rtb-mantine": "^0.1.0"` (a
+     *   workspace), which declares `@mantine/core` + `"rtb-react": "^0.1.0"` (a workspace), which declares `react`, `react-dom` + their
+     *   `extraSpecifiers`; no `importmap-extra` in its index.html. Its `src/DemoKeepSource.tsx` shows one example (`Button_Basic`)
+     *   + its source (`sourceOf()`, i.e. "@keepSource")
+     * * WHEN the page is opened in editor mode, on that screen (`?editScreen=src/DemoKeepSource.tsx`)
+     * * THEN the example is rendered w/ Mantine (=> the deps of the whole tree were bundled and are in the import map;
+     *   `RuntimeBrowserMantine` added the `MantineProvider`)
+     * * THEN its source is shown (=> `rtb-mantine` is not bundled: imported via the import map, transpiled by the SW)
+     * * THEN node_modules mode (its index.html opts in: `nodeModules: "../../node_modules/"`, the workspace's): the deps are read from the root node_modules (the
+     *   symlinks to packages/*), not from the CDN
      */
-    test_feature_IMO_e2e = test("feature_IMO_import_map_only_dependencies: rtb-mantine-sample", async ({ page, context, baseURL }) => {
+    test_feature_IMO_e2e = test("feature_IMO_import_map_only_dependencies: sample-app-react", async ({ page, context, baseURL }) => {
         new ESW_EsbuildWasmTad().feature_IMO_import_map_only_dependencies();
         test.setTimeout(120_000);
         const requests: string[] = [];
@@ -190,7 +192,7 @@ test.describe("ESW_EsbuildWasm", () => {
         const firstPageError = firstPageErrorOf(page);
 
         // WHEN
-        await page.goto("/packages/rtb-mantine-sample/index.html");
+        await page.goto("/packages/sample-app-react/index.html?editScreen=src/DemoKeepSource.tsx");
 
         // THEN
         await Promise.race([
@@ -199,13 +201,14 @@ test.describe("ESW_EsbuildWasm", () => {
         ]);
         await expect(page.locator(".mantine-Button-root").first()).toBeVisible();
         // THEN
-        await expect(page.locator("code").filter({ hasText: "export function Button_Basic()" })).toHaveCount(1);
-        expect(requests).toContain(`${baseURL}/packages/rtb-mantine-examples/src/ButtonExamples.tsx`);
+        await expect(page.locator("pre").filter({ hasText: "export function Button_Basic()" })).toHaveCount(1);
+        expect(requests).toContain(`${baseURL}/node_modules/rtb-mantine/src/ButtonExamples.tsx`);
         // THEN
-        for (const p of ["rtb-mantine-sample", "rtb-mantine-examples", "rtb-react"]) {
-            expect(requests).toContain(`${baseURL}/packages/${p}/package.json`);
+        expect(requests).toContain(`${baseURL}/packages/sample-app-react/package.json`);
+        for (const p of ["rtb-mantine", "rtb-react", "@mantine/core", "react"]) {
+            expect(requests).toContain(`${baseURL}/node_modules/${p}/package.json`);
         }
-        expect(requests.filter(url => url.includes("/node_modules/"))).toEqual([]);
+        expect(requests.filter(url => url.includes("cdn.jsdelivr.net/npm/rtb-"))).toEqual([]);
     });
 
     /**

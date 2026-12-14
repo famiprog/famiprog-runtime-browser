@@ -35,7 +35,8 @@ export async function ensureSwInstalledAndRun(callback) {
  * `ensureSwInstalledAndRun()` + the vendor bundle built in the browser and cached (see `src/esbuildWasm/vendorBundleCache.ts`).
  * This file is JS (it runs before the SW can transpile); the TS module is imported only once the SW controls the page.
  * @param {import("../esbuildWasm/vendorBundleCache.ts").BootWithVendorBundleOptions} options
- *   e.g. `{ packageJsonUrl: "./package.json", app: () => import("./App.tsx"), esbuildOptions: { sourcemap: true } }`; URLs relative to the page
+ *   e.g. `{ packageJsonUrl: "./package.json", app: () => import("./App.tsx"), esbuildOptions: { sourcemap: true } }`; URLs relative to the page.
+ *   In a workspace (dev): `nodeModules: "../../node_modules/"` => the deps from node_modules, not the CDN; see packageJsonTree.ts
  */
 export async function ensureSwInstalledAndDepsBundledAndRun(options) {
     return await ensureSwInstalledAndRun(async () => {

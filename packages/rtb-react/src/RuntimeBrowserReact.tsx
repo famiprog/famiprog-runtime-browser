@@ -1,8 +1,8 @@
 import { ComponentType, ReactNode, StrictMode } from "react";
 import { createRoot } from 'react-dom/client';
 
-// Editor mode: `?editScreen=<path>` in the page URL, e.g. `?editScreen=MainScreen` => the lib loads `<editScreensDir><path>`
-// (default dir: "./", relative to the page; no extension => ".tsx"), takes the export named after the file name (w/o extension),
+// Editor mode: `?editScreen=<path>` in the page URL, e.g. `?editScreen=src/MainScreen.tsx` => the lib loads `<editScreensDir><path>`
+// (default dir: "./", relative to the page; the extension is mandatory), takes the export named after the file name (w/o extension),
 // e.g. `MainScreen`, and renders it in `editorComponent`. `Main` is not run at all (the app may not compile while the screen is
 // being edited).
 //
@@ -12,14 +12,13 @@ import { createRoot } from 'react-dom/client';
 // AND under the dir (=> no "../", no "/..."; the same origin may serve other apps, e.g. Live Server serves the whole workspace).
 // The check is done on the parsed URL, which has already normalized "..", "%2e%2e", "\" => no need to validate the path itself.
 
-/** `screen` or `error`. `id`: the path from the URL, e.g. "MainScreen" */
+/** `screen` or `error`. `id`: the path from the URL, e.g. "src/MainScreen.tsx" */
 export type EditScreen =
     | { id: string; screen: ComponentType; error?: undefined }
     | { id: string; screen?: undefined; error: Error };
 
 export const EDIT_SCREEN_PARAM = "editScreen";
 export const DEFAULT_EDIT_SCREENS_DIR = "./";
-const DEFAULT_EXTENSION = ".tsx";
 
 /** E.g. "the-house/MainScreen.tsx" => "MainScreen" */
 function fileNameWithoutExtension(path: string) {
@@ -28,14 +27,16 @@ function fileNameWithoutExtension(path: string) {
     return dot > 0 ? fileName.slice(0, dot) : fileName;
 }
 
-/** Throws if the result is not same origin, or not under the dir. `dir` and `pageUrl`: like "./" and `document.baseURI` */
+/** Throws if the file has no extension, or if the result is not same origin, or not under the dir. `dir` and `pageUrl`: like "./" and `document.baseURI` */
 export function editScreenUrl(path: string, dir = DEFAULT_EDIT_SCREENS_DIR, pageUrl = document.baseURI): URL {
     const dirUrl = new URL(dir.endsWith("/") ? dir : dir + "/", pageUrl);
-    const fileName = path.split("/").pop()!;
-    const url = new URL(fileName.includes(".") ? path : path + DEFAULT_EXTENSION, dirUrl);
+    if (fileNameWithoutExtension(path) === path.split("/").pop()) {
+        throw new Error(`?${EDIT_SCREEN_PARAM}=${JSON.stringify(path)}: the extension is mandatory, e.g. "MainScreen.tsx"`);
+    }
+    const url = new URL(path, dirUrl);
     // THE security check; see at the top
     if (url.origin !== dirUrl.origin || !url.href.startsWith(dirUrl.href) || url.pathname === dirUrl.pathname
-        // Not needed for security; but e.g. "?x" => "./?x.tsx" => clearer error
+        // Not needed for security; but e.g. "?x.tsx" => "./?x.tsx" => clearer error
         || url.search || url.hash) {
         throw new Error(`?${EDIT_SCREEN_PARAM}=${JSON.stringify(path)}: only modules under ${dirUrl.href} are allowed; resolved to: ${url.href}`);
     }
