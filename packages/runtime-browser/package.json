@@ -16,7 +16,7 @@
         "serve": "Serves the repo root (not this dir): the pages need the root node_modules and the sibling packages (e.g. /packages/sample-app-react/)"
     },
     "devDependencies": {
-        "@famiprog-foundation/featurebook": "^0.5.1",
+        "@famiprog-foundation/featurebook": "^0.5.2",
         "@playwright/test": "^1.65.2",
         "@types/node": "^24",
         "@types/react": "^19.3.3",

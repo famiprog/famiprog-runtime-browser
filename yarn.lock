@@ -132,13 +132,13 @@
   resolved "https://registry.yarnpkg.com/@esbuild/win32-x64/-/win32-x64-0.28.2.tgz#b21affb804cc167c133d95f45b3a1dc1323b9a87"
   integrity sha512-5ebpxr3nWMzrL/rnUI755Jkuee0bHL/Gq0WTF9lvcpv73wAp5eu8MfBUgWK9bhWvZjj7yX8etf/8tI8Ney695g==
 
-"@famiprog-foundation/featurebook@^0.5.1":
-  version "0.5.1"
-  resolved "https://nexus.xops-online.com/repository/npm-public/@famiprog-foundation/featurebook/-/featurebook-0.5.1.tgz#d1a39374c66271f5fb656cb38ed6354a1c43281f"
-  integrity sha512-41Tb3J5DjNSUaTseBjRYTQjx0hb/brn8MDRedfgx2De3m1KKEmo5+f9WiFe6xeifVplQIaczdmjEdWIcllmCVQ==
+"@famiprog-foundation/featurebook@^0.5.2":
+  version "0.5.2"
+  resolved "https://registry.yarnpkg.com/@famiprog-foundation/featurebook/-/featurebook-0.5.2.tgz#bd8fa88ef1ee0bf69fc4cbf169df21ffe8d7789f"
+  integrity sha512-fCpCK3nkJf6c5IXIG8z5+IKiOSL3Bhn7fzlAs8A7CCkwq24jDym6nSN9ie6daceR25Usn6MIYG4otGf9G0SMjw==
   dependencies:
+    antlr4ts "^0.5.0-alpha.4"
     java-ast "^0.4.1"
-    marked "^14.1.0"
     tsx "^4.20.5"
     typescript "^5.4.5"
 
@@ -494,11 +494,6 @@ java-ast@^0.4.1:
   integrity sha512-aKKgVD8nfKIbohyTuyHM60Es8vXRu+JlvGAMqY6qx5kKZYLjpALZ0zQi4RokJtE4rg3hEil7h3ASYAOuhpw+Bg==
   dependencies:
     antlr4ts "^0.5.0-alpha.4"
-
-marked@^14.1.0:
-  version "14.1.4"
-  resolved "https://registry.yarnpkg.com/marked/-/marked-14.1.4.tgz#5e348de817bfa35a11e71de7e41dd7c3fdb186a9"
-  integrity sha512-vkVZ8ONmUdPnjCKc5uTRvmkRbx4EAi2OkTOXmfTDhZz3OFqMNBM1oTTWwTr4HY4uAEojhzPf+Fy8F1DWa3Sndg==
 
 math-intrinsics@^1.1.0:
   version "1.1.0"
