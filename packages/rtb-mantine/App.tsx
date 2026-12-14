@@ -2,7 +2,7 @@ import { Button, Center, Group, MantineProvider, Stack } from '@mantine/core';
 import { StrictMode, useEffect, type FC } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Button_Basic, Button_Disabled, Button_Gradient, Buttons_Variants } from './src/ButtonExamples.tsx';
-import { sourceOf } from "../../src/serviceWorker/keepSource.js";
+import { sourceOf } from "../runtime-browser/src/serviceWorker/keepSource.js";
 
 const EXAMPLES: Record<string, FC> = {
     Button_Basic,

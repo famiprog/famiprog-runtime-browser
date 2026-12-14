@@ -1,0 +1,42 @@
+# Runs the Playwright tests (unit + e2e) of the workspace packages, on Chromium, Firefox and WebKit.
+# Note: some e2e tests use the network (they bundle from the real CDNs: esm.sh, jsDelivr).
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: yarn
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
+
+      - name: Install Playwright browsers
+        run: yarn workspace @famiprog/runtime-browser playwright install --with-deps chromium firefox webkit
+
+      - name: Run tests
+        run: yarn test
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: packages/runtime-browser/test-results/
+          retention-days: 7

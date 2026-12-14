@@ -142,13 +142,6 @@
     tsx "^4.20.5"
     typescript "^5.4.5"
 
-"@famiprog/webview-add-ui-app@link:../famiprog-spec/famiprog-vscode2/webview-add-ui-app":
-  version "0.0.0"
-  uid ""
-
-"@famiprog/webview-add-ui-lib@file:../famiprog-spec/famiprog-vscode2/webview-add-ui-lib":
-  version "0.1.0"
-
 "@floating-ui/core@^1.8.0":
   version "1.8.0"
   resolved "https://registry.yarnpkg.com/@floating-ui/core/-/core-1.8.0.tgz#d01c0bbea02e4a57f6fd7d5de6fc2c5c7dca40e1"
@@ -185,7 +178,7 @@
   resolved "https://registry.yarnpkg.com/@floating-ui/utils/-/utils-0.2.12.tgz#afefe785949f16ac4cdd1e695935a321572dd56a"
   integrity sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==
 
-"@mantine/core@^9.7.1", "@mantine/core@^9.9.1":
+"@mantine/core@^9.9.1":
   version "9.9.1"
   resolved "https://registry.yarnpkg.com/@mantine/core/-/core-9.9.1.tgz#d33beee7e0cd6b138d263db1f88a0deae02191e5"
   integrity sha512-lYIznzrcdky/bdUKU4ThX7ixaMioqwNIVkSr11SAQZF6OSbHJO2N3IFttT4b+7RI4tAFAKF4AAQFt9rnvl35bw==
@@ -195,16 +188,6 @@
     react-number-format "^5.4.5"
     react-remove-scroll "^2.7.2"
     type-fest "^5.10.0"
-
-"@mantine/hooks@^9.7.1":
-  version "9.9.1"
-  resolved "https://registry.yarnpkg.com/@mantine/hooks/-/hooks-9.9.1.tgz#fcc91718ec66c28e40f0b77eb73fed221facd5df"
-  integrity sha512-kugNec0Gd0Q5o0sRAQjPRHX+ItbYf42KkjaWS4b8WzQB9BCznpWaZvBjenOF6eTgwjnId0rjiI8GmSVE04yMMw==
-
-"@phosphor-icons/react@^2.1.10":
-  version "2.1.10"
-  resolved "https://registry.yarnpkg.com/@phosphor-icons/react/-/react-2.1.10.tgz#3a97ec5b7a4b8d53afeb29125bc17e74ed2daf92"
-  integrity sha512-vt8Tvq8GLjheAZZYa+YG/pW7HDbov8El/MANW8pOAz4eGxrwhnbfrQZq0Cp4q8zBEu8NIhHdnr+r8thnfRSNYA==
 
 "@playwright/test@^1.65.2":
   version "1.65.2"
@@ -575,7 +558,7 @@ qs@^6.4.0:
     es-define-property "^1.0.1"
     side-channel "^1.1.1"
 
-react-dom@^19.2.8, react-dom@^19.3.0:
+react-dom@^19.3.0:
   version "19.3.1"
   resolved "https://registry.yarnpkg.com/react-dom/-/react-dom-19.3.1.tgz#b384c53cfcbe9c2a5d09d863b98455de9d68afe2"
   integrity sha512-Y0bARz53lhEC1NMCASs0/j+faB/zqt3R8hpvg1e8+61ZVJ4UL0UdC4cBbXfZMcIuhrfgeILTLe+ZeBCavQPtKQ==
@@ -614,7 +597,7 @@ react-style-singleton@^2.2.2, react-style-singleton@^2.2.3:
     get-nonce "^1.0.0"
     tslib "^2.0.0"
 
-react@^19.2.8, react@^19.3.1:
+react@^19.3.1:
   version "19.3.1"
   resolved "https://registry.yarnpkg.com/react/-/react-19.3.1.tgz#26e9523fc36ea06be5050ebb780249a133260ad7"
   integrity sha512-QNhWdt7nrgVWWQG58QuGsAR3jv3Hbe4mb4vz7w2csnHavciZJgda1CPNaldF6eVxv90ud3jUXpKlHL69gO38yw==

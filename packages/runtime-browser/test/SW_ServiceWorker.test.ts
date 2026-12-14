@@ -34,7 +34,7 @@ test.describe("SW_ServiceWorker", () => {
         const firstPageError = firstPageErrorOf(page);
 
         // WHEN1
-        await page.goto("/demo/");
+        await page.goto("/packages/runtime-browser/demo/");
 
         // THEN1
         await expectHelloWorld(page, firstPageError);
@@ -83,7 +83,7 @@ test.describe("SW_ServiceWorker", () => {
         const OLD_SW = "// old version: no fetch handler (=> no transpiling), no skipWaiting()\nconsole.log('old SW');";
         await context.route("**/demo/sw.js", route => route.fulfill({ contentType: "application/javascript", body: OLD_SW }));
         // GIVEN
-        await page.goto("/demo/");
+        await page.goto("/packages/runtime-browser/demo/");
         await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
         await expect(page.getByTestId("hello")).toHaveCount(0);
 
@@ -121,7 +121,7 @@ test.describe("SW_ServiceWorker", () => {
         const firstPageError = firstPageErrorOf(page);
 
         // WHEN
-        await page.goto("/demo/");
+        await page.goto("/packages/runtime-browser/demo/");
         await expectHelloWorld(page, firstPageError);
 
         // THEN1
@@ -130,10 +130,10 @@ test.describe("SW_ServiceWorker", () => {
 
         // WHEN2
         const result = await page.evaluate(async () => {
-            const { sourceOf } = await import("/src/serviceWorker/keepSource.js" as string);
-            const hello = await import("/demo/src/hello.ts" as string);
-            const app = await import("/demo/src/App.tsx" as string);
-            const classes = await import("/demo/src/keepSourceClasses.ts" as string);
+            const { sourceOf } = await import("/packages/runtime-browser/src/serviceWorker/keepSource.js" as string);
+            const hello = await import("/packages/runtime-browser/demo/src/hello.ts" as string);
+            const app = await import("/packages/runtime-browser/demo/src/App.tsx" as string);
+            const classes = await import("/packages/runtime-browser/demo/src/keepSourceClasses.ts" as string);
             // the text is the file as served; w/ CRLF if checked out so (e.g. Windows)
             const src = (fn: any) => {
                 const source = sourceOf(fn);

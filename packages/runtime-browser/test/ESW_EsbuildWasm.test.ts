@@ -59,7 +59,7 @@ test.describe("ESW_EsbuildWasm", () => {
             const requests: string[] = [];
             context.on("request", r => requests.push(r.url())); // context => also the requests of the SW
             const firstPageError = firstPageErrorOf(page);
-            await page.goto(`/demo/${html}`);
+            await page.goto(`/packages/runtime-browser/demo/${html}`);
 
             // THEN3
             await expectHelloWorld(page, firstPageError);
@@ -67,7 +67,7 @@ test.describe("ESW_EsbuildWasm", () => {
             await expectCounterWorks(page);
             // THEN5
             for (const spec of ["react", "react/jsx-runtime", "react-dom/client"]) {
-                expect(requests).toContain(`${baseURL}/demo/vendor-bundle-${cdn}/${spec}.js`);
+                expect(requests).toContain(`${baseURL}/packages/runtime-browser/demo/vendor-bundle-${cdn}/${spec}.js`);
             }
             expect(requests.filter(url => cdnHost.test(url) && url.includes("react"))).toEqual([]);
         });
@@ -123,7 +123,7 @@ test.describe("ESW_EsbuildWasm", () => {
         const statusTexts = () => page.evaluate(() => JSON.parse(sessionStorage.getItem("test-status-texts") ?? "[]") as string[]);
 
         // WHEN1
-        await page.goto("/demo/indexBundleInBrowserAndCache.html");
+        await page.goto("/packages/runtime-browser/demo/indexBundleInBrowserAndCache.html");
 
         // THEN2 (1st: waits until done)
         await expectHelloWorld(page, firstPageError);
@@ -137,13 +137,13 @@ test.describe("ESW_EsbuildWasm", () => {
         expect(navigations).toBe(3);
         // THEN3
         for (const spec of ["react", "react/jsx-runtime", "react-dom/client"]) {
-            expect(requests).toContain(`${baseURL}/demo/vendor-bundle-browser/${spec}.js`);
+            expect(requests).toContain(`${baseURL}/packages/runtime-browser/demo/vendor-bundle-browser/${spec}.js`);
         }
         expect(fromCdnForBundle()).toContainEqual(expect.stringContaining("esbuild-wasm"));
         expect(fromCdnForBundle()).toContainEqual(expect.stringMatching(/cdn\.jsdelivr\.net\/npm\/react@/));
         // THEN3b
         await expectAssetAndImportMapExtra(page);
-        expect(requests).toContain(`${baseURL}/demo/vendor-bundle-browser/water.css/out/water.css`);
+        expect(requests).toContain(`${baseURL}/packages/runtime-browser/demo/vendor-bundle-browser/water.css/out/water.css`);
 
         // WHEN4
         reset();
@@ -153,14 +153,14 @@ test.describe("ESW_EsbuildWasm", () => {
         await expectHelloWorld(page, firstPageError);
         await expectCounterWorks(page);
         expect(consoleMessages.some(m => m.startsWith("vendor bundle: from cache"))).toBe(true);
-        expect(requests).toContain(`${baseURL}/demo/vendor-bundle-browser/react.js`);
+        expect(requests).toContain(`${baseURL}/packages/runtime-browser/demo/vendor-bundle-browser/react.js`);
         expect(fromCdnForBundle()).toEqual([]);
         expect(navigations).toBe(1);
         await expectAssetAndImportMapExtra(page);
 
         // WHEN5
         reset();
-        await page.goto("/demo/indexBundleInBrowserAndCache.html?rebundle");
+        await page.goto("/packages/runtime-browser/demo/indexBundleInBrowserAndCache.html?rebundle");
 
         // THEN5
         await expectHelloWorld(page, firstPageError);
@@ -173,14 +173,14 @@ test.describe("ESW_EsbuildWasm", () => {
     /**
      * ## GWT
      *
-     * * GIVEN `packages/sample-app-react`: its package.json declares only `"rtb-mantine": "^0.1.0"` (a
-     *   workspace), which declares `@mantine/core` + `"rtb-react": "^0.1.0"` (a workspace), which declares `react`, `react-dom` + their
+     * * GIVEN `packages/sample-app-react`: its package.json declares only `"@famiprog/rtb-mantine": "^0.1.0"` (a
+     *   workspace), which declares `@mantine/core` + `"@famiprog/rtb-react": "^0.1.0"` (a workspace), which declares `react`, `react-dom` + their
      *   `extraSpecifiers`; no `importmap-extra` in its index.html. Its `src/DemoKeepSource.tsx` shows one example (`Button_Basic`)
      *   + its source (`sourceOf()`, i.e. "@keepSource")
      * * WHEN the page is opened in editor mode, on that screen (`?editScreen=src/DemoKeepSource.tsx`)
      * * THEN the example is rendered w/ Mantine (=> the deps of the whole tree were bundled and are in the import map;
      *   `RuntimeBrowserMantine` added the `MantineProvider`)
-     * * THEN its source is shown (=> `rtb-mantine` is not bundled: imported via the import map, transpiled by the SW)
+     * * THEN its source is shown (=> `@famiprog/rtb-mantine` is not bundled: imported via the import map, transpiled by the SW)
      * * THEN node_modules mode (its index.html opts in: `nodeModules: "../../node_modules/"`, the workspace's): the deps are read from the root node_modules (the
      *   symlinks to packages/*), not from the CDN
      */
@@ -202,13 +202,13 @@ test.describe("ESW_EsbuildWasm", () => {
         await expect(page.locator(".mantine-Button-root").first()).toBeVisible();
         // THEN
         await expect(page.locator("pre").filter({ hasText: "export function Button_Basic()" })).toHaveCount(1);
-        expect(requests).toContain(`${baseURL}/node_modules/rtb-mantine/src/ButtonExamples.tsx`);
+        expect(requests).toContain(`${baseURL}/node_modules/@famiprog/rtb-mantine/src/ButtonExamples.tsx`);
         // THEN
         expect(requests).toContain(`${baseURL}/packages/sample-app-react/package.json`);
-        for (const p of ["rtb-mantine", "rtb-react", "@mantine/core", "react"]) {
+        for (const p of ["@famiprog/rtb-mantine", "@famiprog/rtb-react", "@mantine/core", "react"]) {
             expect(requests).toContain(`${baseURL}/node_modules/${p}/package.json`);
         }
-        expect(requests.filter(url => url.includes("cdn.jsdelivr.net/npm/rtb-"))).toEqual([]);
+        expect(requests.filter(url => url.includes("cdn.jsdelivr.net/npm/@famiprog/rtb-"))).toEqual([]);
     });
 
     /**
@@ -225,7 +225,7 @@ test.describe("ESW_EsbuildWasm", () => {
         new ESW_EsbuildWasmTad().feature_IMO_import_map_only_dependencies();
         test.setTimeout(120_000);
         const demoPackageJson = JSON.parse(readFileSync(`${DEMO_DIR}package.json`, "utf-8"));
-        await context.route(`${baseURL}/demo/package.json`, route => route.fulfill({
+        await context.route(`${baseURL}/packages/runtime-browser/demo/package.json`, route => route.fulfill({
             json: { ...demoPackageJson, dependencies: { ...demoPackageJson.dependencies, "rtb-fake": "^1.0.0" } },
         }));
         await context.route("https://data.jsdelivr.com/v1/packages/npm/rtb-fake/resolved?specifier=%5E1.0.0", route => route.fulfill({ json: { version: "1.0.0" } }));
@@ -244,11 +244,11 @@ test.describe("ESW_EsbuildWasm", () => {
         const firstPageError = firstPageErrorOf(page);
 
         // WHEN
-        await page.goto("/demo/indexBundleInBrowserAndCache.html");
+        await page.goto("/packages/runtime-browser/demo/indexBundleInBrowserAndCache.html");
         await expectHelloWorld(page, firstPageError);
         const { greeting, source } = await page.evaluate(async () => {
             const { greet } = await import("rtb-fake" as string);
-            const { sourceOf } = await import("/src/serviceWorker/keepSource.js" as string);
+            const { sourceOf } = await import("/packages/runtime-browser/src/serviceWorker/keepSource.js" as string);
             return { greeting: greet("npm") as string, source: sourceOf(greet)?.text as string | undefined };
         });
 

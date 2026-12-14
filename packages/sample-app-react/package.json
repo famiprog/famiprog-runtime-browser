@@ -1,9 +1,9 @@
 {
-    "name": "sample-app-react",
+    "name": "@famiprog/sample-app-react",
     "version": "0.0.0",
     "private": true,
     "type": "module",
     "dependencies": {
-        "rtb-mantine": "^0.1.0"
+        "@famiprog/rtb-mantine": "^0.1.0"
     }
 }

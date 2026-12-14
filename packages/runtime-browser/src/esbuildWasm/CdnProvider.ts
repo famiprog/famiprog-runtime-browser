@@ -28,7 +28,7 @@ export interface CdnProvider {
     // "Import map only" npm packages (see packageJsonTree.ts): NOT bundled, but imported from the CDN, via the import map
 
     /**
-     * E.g. ("rtb-react", "^0.1.0") => "https://cdn.jsdelivr.net/npm/rtb-react@0.1.3/": the dir of the exact version, w/ the files as
+     * E.g. ("@famiprog/rtb-react", "^0.1.0") => "https://cdn.jsdelivr.net/npm/@famiprog/rtb-react@0.1.3/": the dir of the exact version, w/ the files as
      * published (its package.json is read from here). Exact => immutable (cacheable), and its relative imports stay in that version.
      */
     packageDirUrl(name: string, range: string, fetch: CdnFetch): Promise<string>;

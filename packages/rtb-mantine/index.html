@@ -7,10 +7,10 @@
 
 <body>
     <div id="root"></div>
-    <script src="../../src/esbuildWasm/vendorImportMap.js"></script>
+    <script src="../runtime-browser/src/esbuildWasm/vendorImportMap.js"></script>
     
     <script type="module">
-        const { ensureSwInstalledAndDepsBundledAndRun } = await import("../../src/serviceWorker/serviceWorkerBoot.js");
+        const { ensureSwInstalledAndDepsBundledAndRun } = await import("../runtime-browser/src/serviceWorker/serviceWorkerBoot.js");
 
         await ensureSwInstalledAndDepsBundledAndRun({
             packageJsonUrl: "./package.json",

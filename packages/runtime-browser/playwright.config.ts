@@ -19,7 +19,7 @@ export default defineConfig({
     ],
     webServer: {
         command: "yarn serve",
-        url: "http://127.0.0.1:5180/demo/",
+        url: "http://127.0.0.1:5180/packages/runtime-browser/demo/",
         reuseExistingServer: true,
     },
 });

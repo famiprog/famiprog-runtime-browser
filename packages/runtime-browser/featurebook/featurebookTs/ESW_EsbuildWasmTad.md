@@ -133,10 +133,10 @@ npm (CDN), or from `node_modules` (Node mode, see below). Dependencies are decla
 a workspace + Node mode do that job). 
 
 TLDR: **import map only** deps allow transitive deps in browser mode. E.g.:
-* `rtb-react` depends on `react`
-* `rtb-mantine` depends on `rtb-react`, `mantine`
-* `sample` depends on `rtb-mantine`. So it gets in the bundle: `react`, `mantine`. They are also in import map. So its code can do `import ... from "react"`.
-It also sees source code for files annotated w/ `@keepSource` (in `rtb-react` or `rtb-mantine`).
+* `@famiprog/rtb-react` depends on `react`
+* `@famiprog/rtb-mantine` depends on `@famiprog/rtb-react`, `mantine`
+* `sample` depends on `@famiprog/rtb-mantine`. So it gets in the bundle: `react`, `mantine`. They are also in import map. So its code can do `import ... from "react"`.
+It also sees source code for files annotated w/ `@keepSource` (in `@famiprog/rtb-react` or `@famiprog/rtb-mantine`).
 
 The root `package.json` is scanned for "import map only" deps. If found => recurse. Maybe they have more "import map only".
 If not found => stop recursion.
@@ -145,7 +145,7 @@ From this recursive processing, a sort of linearization/merge is made. The eleme
 and merged into the root one. That means that if a dep of a dep "brings" e.g. `react`, is as if I would put `react` in `package.json`.
 That means 1/ `react` will be bundled, 2/ it will receive it's own file in the bundle and 3/ an import map pointing to it.
 
-W/o this processing: `react`, declared only by a dep (e.g. rtb-react), wouldn't be an entry of the bundle. At best it would be
+W/o this processing: `react`, declared only by a dep (e.g. @famiprog/rtb-react), wouldn't be an entry of the bundle. At best it would be
 bundled inside another package that imports it (e.g. `@mantine/core`), but w/o its own file & import map entry. So a file asking
 `import "react"` would fail.
 
@@ -178,9 +178,9 @@ It's opt in. We avoid auto discovery, which would imply a lot of trials/errors/4
 
 For setup:
 * `famiprog-runtime-browser/packages`
-  * `rtb-react`
-  * `rtb-mantine` (references `rtb-react`)
-  * `sample-app-react` (references `rtb-mantine`)
+  * `@famiprog/rtb-react`
+  * `@famiprog/rtb-mantine` (references `@famiprog/rtb-react`)
+  * `@famiprog/sample-app-react` (references `@famiprog/rtb-mantine`)
 * `famiprog-runtime-browser/node_modules`
   * we have again the 3 dirs, linked
 
@@ -192,14 +192,14 @@ Opted in/ activate the mode w/ 1 arg: `nodeModules`, the root `node_modules` dir
 The arg is in the app's `index.html` => an app that is both developed in a workspace and deployed needs a different `index.html` for each.
 
 For each dep, it is looked for in 2 places: next to the dependent (not necessarily the app), then in the root `node_modules`.
-E.g. `sample-app-react` -> dep `rtb-mantine`:
-* `famiprog-runtime-browser/packages/sample-app-react/node_modules/rtb-mantine/package.json`
+E.g. `@famiprog/sample-app-react` -> dep `@famiprog/rtb-mantine`:
+* `famiprog-runtime-browser/packages/sample-app-react/node_modules/@famiprog/rtb-mantine/package.json`
   * either no workspace or maybe it's there (and not in the workspace) because version conflict
-* `famiprog-runtime-browser/node_modules/rtb-mantine/package.json`
+* `famiprog-runtime-browser/node_modules/@famiprog/rtb-mantine/package.json`
 
-One level deeper, `rtb-mantine` (reached via the root `node_modules`) -> dep `rtb-react`:
-* `famiprog-runtime-browser/node_modules/rtb-mantine/node_modules/rtb-react/package.json`
-* `famiprog-runtime-browser/node_modules/rtb-react/package.json`
+One level deeper, `@famiprog/rtb-mantine` (reached via the root `node_modules`) -> dep `@famiprog/rtb-react`:
+* `famiprog-runtime-browser/node_modules/@famiprog/rtb-mantine/node_modules/@famiprog/rtb-react/package.json`
+* `famiprog-runtime-browser/node_modules/@famiprog/rtb-react/package.json`
 
 Not found in either => error. No fallback to the CDN: it would hide a missing `yarn install`.
 

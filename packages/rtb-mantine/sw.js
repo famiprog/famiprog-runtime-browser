@@ -1,3 +1,3 @@
-import { run } from '../../src/serviceWorker/serviceWorker.js';
+import { run } from '../runtime-browser/src/serviceWorker/serviceWorker.js';
 
 run();

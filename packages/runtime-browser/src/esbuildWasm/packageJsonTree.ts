@@ -7,8 +7,8 @@
 // jsDelivr, which serves the raw files; not w/ esm.sh).
 // The other deps (third party, e.g. react, @mantine/core) => bundled.
 //
-// E.g. app -> `"rtb-mantine": "^0.1.0"` -> `"rtb-react": "^0.1.0"` -> react, react-dom: the app declares only
-// rtb-mantine; react, react-dom, @mantine/core and the `vendorBundle` of each come from the tree.
+// E.g. app -> `"@famiprog/rtb-mantine": "^0.1.0"` -> `"@famiprog/rtb-react": "^0.1.0"` -> react, react-dom: the app declares only
+// @famiprog/rtb-mantine; react, react-dom, @mantine/core and the `vendorBundle` of each come from the tree.
 //
 // Only semver ranges (no `link:` / `file:`: a workspace + node_modules mode does that job). The deps come from one of 2 sources (see ESW_EsbuildWasmTad, "Node mode"):
 // - "node_modules" mode, opt in (`nodeModules` arg = the root node_modules, e.g. "../../node_modules/" for a workspace; no auto
@@ -38,8 +38,8 @@ export interface PackageJsonTree {
     /** The ranges of the third party deps of the whole tree + the merged `vendorBundle` sections; the input of the vendor bundle */
     vendor: VendorPackageJson;
     /**
-     * The import map only deps => the URL of their entry (`exports["."]`, else `main`), e.g. "rtb-mantine" =>
-     * "http://host/packages/rtb-mantine/src/index.ts", "rtb-react" => "https://cdn.jsdelivr.net/npm/rtb-react@0.1.3/src/index.ts"
+     * The import map only deps => the URL of their entry (`exports["."]`, else `main`), e.g. "@famiprog/rtb-mantine" =>
+     * "http://host/packages/rtb-mantine/src/index.ts", "@famiprog/rtb-react" => "https://cdn.jsdelivr.net/npm/@famiprog/rtb-react@0.1.3/src/index.ts"
      * (npm: see `CdnProvider.importMapOnlyModuleUrl()`)
      */
     importMapOnlyImports: Record<string, string>;

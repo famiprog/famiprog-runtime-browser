@@ -6,7 +6,7 @@ import { IMPORT_MAP_STORAGE_PREFIX } from "../src/esbuildWasm/vendorBundleCache.
 export let test_vendorImportMap: any;
 export let test_vendorImportMap_nothing_stored: any;
 
-const PAGE = "/test/fixtures/vendorImportMap.html";
+const PAGE = "/packages/runtime-browser/test/fixtures/vendorImportMap.html";
 
 async function results(page: Page) {
     await page.waitForFunction(() => (window as any).results);
@@ -21,7 +21,7 @@ test.describe("vendorImportMap", () => {
 
     test_vendorImportMap = test("vendorImportMap.js: stored import map + importmap-extra => 1 import map", { tag: ["@firefox", "@webkit"] }, async ({ page, baseURL }) => {
         new ESW_EsbuildWasmTad().feature_UBC_use_in_browser_with_cache();
-        const dirUrl = `${baseURL}/test/fixtures/vendor-bundle-browser/`;
+        const dirUrl = `${baseURL}/packages/runtime-browser/test/fixtures/vendor-bundle-browser/`;
         await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), {
             key: IMPORT_MAP_STORAGE_PREFIX + dirUrl,
             value: JSON.stringify({
@@ -47,7 +47,7 @@ test.describe("vendorImportMap", () => {
         expect(await results(page)).toEqual({
             results: { stored: "ERROR", extra: "extra", both: "both from extra" },
             importMaps: 1,
-            inPage: { dirUrl: `${baseURL}/test/fixtures/vendor-bundle-browser/` },
+            inPage: { dirUrl: `${baseURL}/packages/runtime-browser/test/fixtures/vendor-bundle-browser/` },
         });
     });
 });

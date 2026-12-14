@@ -1,6 +1,6 @@
 import { MantineProvider } from '@mantine/core';
 import { ReactNode } from "react";
-import { RuntimeBrowserReact } from "rtb-react";
+import { RuntimeBrowserReact } from "@famiprog/rtb-react";
 
 export class RuntimeBrowserMantine {
     static {

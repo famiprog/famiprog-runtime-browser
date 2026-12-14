@@ -1,4 +1,4 @@
-import { RuntimeBrowserReact } from 'rtb-react';
+import { RuntimeBrowserReact } from '@famiprog/rtb-react';
 import { MainScreen } from './MainScreen.tsx';
 
 export default class Main {

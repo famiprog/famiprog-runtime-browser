@@ -1,2 +1,2 @@
-yarn generate-featurebook-ts
-git add featurebook
+yarn workspace @famiprog/runtime-browser generate-featurebook-ts
+git add packages/runtime-browser/featurebook
