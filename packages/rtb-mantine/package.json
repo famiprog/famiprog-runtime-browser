@@ -7,7 +7,8 @@
         ".": "./src/index.ts"
     },
     "scripts": {
-        "preview-in-vscode": "http-server ../../../famiprog-spec/famiprog-vscode2/webview-add-ui-app/dist -c-1 -p 5190 -o"
+        "preview-in-vscode": "http-server ../../../famiprog-spec/famiprog-vscode2/webview-add-ui-app/dist -c-1 -p 5190 -o",
+        "generate-featurebook-ts": "generate-featurebook-ts src/featurebookTs/root.ts"
     },
     "scripts/comments": {
         "preview-in-vscode": "Local only (needs the famiprog-spec repo as a sibling of famiprog-runtime-browser). Serves the Add modal of VS Code (@famiprog/webview-add-ui-app), bundled; its dist/ must be built: `npm run build` in it. Its previews (iframes) load http://127.0.0.1:5500/famiprog-runtime-browser/packages/rtb-mantine/... (hardcoded) => serve the parent of famiprog-runtime-browser at :5500, e.g. VS Code Live Server."
@@ -15,9 +16,6 @@
     "dependencies": {
         "@mantine/core": "^9.9.1",
         "@famiprog/rtb-react": "^0.1.0"
-    },
-    "devDependencies": {
-        "http-server": "^14.1.1"
     },
     "vendorBundle": {
         "assets": [

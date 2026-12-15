@@ -10,6 +10,7 @@ export let test_jsDelivrCdn_moduleUrl: any;
 export let test_jsDelivrCdn_moduleUrl_no_version: any;
 export let test_jsDelivrCdn_assetUrl: any;
 export let test_jsDelivrCdn_packageDirUrl: any;
+export let test_jsDelivrCdn_dedupe: any;
 
 const JSD = "https://cdn.jsdelivr.test";
 const JSD_DATA = "https://data.jsdelivr.test";
@@ -40,6 +41,28 @@ test.describe("cdnJsDelivr", () => {
         expect((await importBundle("b.js")).b()).toBe("b");
         expect(evaluations(key)).toBe(1);
         expect(result.duplicates).toEqual([]);
+    });
+
+    test_jsDelivrCdn_dedupe = test("jsDelivrCdn(): dedupe of the exact versions of \"+esm\" (e.g. from the lib's devDependencies)", async () => {
+        new ESW_EsbuildWasmTad().feature_CDN_providers();
+        // as jsDelivr does: `lib` is built w/ the versions of its own package.json => `r@16`, `r/sub@16`; and `other@1` (not declared by the app)
+        const cdn = fakeCdn({
+            [`${JSD_DATA}/v1/packages/npm/lib/resolved?specifier=%5E1`]: `{ "version": "1.0.0" }`,
+            [`${JSD_DATA}/v1/packages/npm/r/resolved?specifier=%5E19`]: `{ "version": "19.3.1" }`,
+            [`${JSD}/npm/lib@1.0.0/+esm`]: `import { r } from "/npm/r@16.14.0/+esm"; import { sub } from "/npm/r@16.14.0/sub/+esm"; import { other } from "/npm/other@1.0.0/+esm"; export const lib = () => [r, sub, other].join("+");`,
+            [`${JSD}/npm/r@19.3.1/+esm`]: `export const r = "r19";`,
+            [`${JSD}/npm/r@19.3.1/sub/+esm`]: `export const sub = "sub19";`,
+            [`${JSD}/npm/r@16.14.0/+esm`]: `export const r = "r16";`,
+            [`${JSD}/npm/r@16.14.0/sub/+esm`]: `export const sub = "sub16";`,
+            [`${JSD}/npm/other@1.0.0/+esm`]: `export const other = "other1";`,
+        });
+
+        const result = await bundleVendor({ esbuild, cdn: jsDelivrCdn({ versions: { lib: "^1", r: "^19" }, origin: JSD, dataOrigin: JSD_DATA }), specifiers: ["lib", "r"], fetch: cdn.fetch });
+
+        expect((await writeBundle(result)("lib.js")).lib()).toBe("r19+sub19+other1");
+        expect(cdn.fetched.filter(u => u.includes("@16"))).toEqual([]);
+        expect(result.duplicates).toEqual([]);
+        expect(result.overrides).toEqual(["r: 16.14.0 => 19.3.1 (by lib@1.0.0)"]);
     });
 
     test_jsDelivrCdn_moduleUrl_no_version = test("jsDelivrCdn().moduleUrl(): no matching version => error", async () => {

@@ -6,7 +6,7 @@
 // redirect; it serves the code directly. So if we used it as entry point, while react-dom imports "/npm/react@19.3.1/+esm",
 // esbuild would see 2 different modules => React bundled twice. Hence the ranges are first resolved to exact versions,
 // w/ the jsDelivr data API.
-import { EXACT_VERSION, resolveUrl, splitSpecifier, type CdnFetch, type CdnProvider, type Versions } from "./CdnProvider.ts";
+import { EXACT_VERSION, packageUrlParser, resolveUrl, splitSpecifier, type CdnFetch, type CdnProvider, type PackageVersion, type Versions } from "./CdnProvider.ts";
 
 export interface JsDelivrOptions {
     versions: Versions;
@@ -40,17 +40,22 @@ export function jsDelivrCdn({ versions, origin = "https://cdn.jsdelivr.net", dat
         return `${origin}/npm/${name}@${await exactVersion(name, fetch)}${subpath ? `/${subpath}` : ""}`;
     };
     const packageRegExp = new RegExp(`^/npm/((?:@[^/]+/)?[^/@]+)@(${EXACT_VERSION})/`);
+    const packageOf = (url: string): PackageVersion | undefined => {
+        const m = packageRegExp.exec(new URL(url).pathname);
+        return m ? { name: m[1], version: m[2] } : undefined;
+    };
 
     return {
         name: "jsDelivr",
+        versions,
         moduleUrl: async (specifier, fetch) => `${await urlOf(specifier, fetch)}/+esm`,
         assetUrl: urlOf,
         // bare import: normally not present in jsDelivr "+esm" output
         resolve: (path, importerUrl) => resolveUrl(path, importerUrl, bare => `${origin}/npm/${bare}/+esm`),
-        packageOf: (url) => {
-            const m = packageRegExp.exec(new URL(url).pathname);
-            return m ? { name: m[1], version: m[2] } : undefined;
-        },
+        packageOf,
+        // "+esm" imports deps w/ the exact versions of the lib's own package.json, even if only in `devDependencies`
+        packageUrl: packageUrlParser("/npm/"),
+        resolveVersion,
         // the raw files, as published (e.g. .ts) => transpiled by our SW => "@keepSource" works; bare imports untouched
         packageDirUrl: async (name, range, fetch) => `${origin}/npm/${name}@${await resolveVersion(name, range, fetch)}/`,
         importMapOnlyModuleUrl: fileUrl => fileUrl,

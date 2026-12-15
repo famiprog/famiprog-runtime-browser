@@ -7,7 +7,7 @@
 //   browser: same, but call `await esbuild.initialize({ wasmURL })` once before);
 // - the result is returned in memory; the caller writes it (Node: fs, see node/bundleVendorToDir.ts; browser: Cache API, ...).
 import type * as Esbuild from "esbuild-wasm";
-import type { CdnFetch, CdnProvider } from "./CdnProvider.ts";
+import { dedupeUrl, EXACT_VERSION, type CdnFetch, type CdnProvider } from "./CdnProvider.ts";
 
 export interface BundleVendorOptions {
     esbuild: typeof Esbuild;
@@ -37,8 +37,16 @@ export interface BundleVendorResult {
     metafile: Esbuild.Metafile;
     /** Number of HTTP requests */
     requests: number;
-    /** Same package bundled in several versions, e.g. "react: 19.2.0, 19.3.1" */
+    /**
+     * Same package bundled in several versions, w/ who imports each version (the packages; "the app" = an entry point),
+     * e.g. "@egjs/list-differ: 1.0.0 (by react-moveable@0.56.0), 1.0.1 (by @egjs/children-differ@1.0.1)"
+     */
     duplicates: string[];
+    /**
+     * Imports replaced w/ the app's version (see `dedupeUrl()`), e.g. "react: 16.14.0 => 19.3.1 (by react-moveable@0.56.0)".
+     * Only real changes: not a range that resolves anyway to the app's version.
+     */
+    overrides: string[];
 }
 
 /** Overridable w/ `esbuildOptions` */
@@ -75,14 +83,45 @@ export async function bundleVendor({
         return cache.get(url)!.then(r => r.clone());
     };
 
+    /** E.g. "react-moveable@0.56.0"; an entry point (no importer) => "the app" */
+    const labelOf = (url: string) => {
+        if (!url) return "the app";
+        const pkg = cdn.packageOf(url) ?? cdn.packageUrl(url);
+        return !pkg ? url : pkg.version ? `${pkg.name}@${pkg.version}` : pkg.name;
+    };
+
+    /** "react: 16.14.0 => 19.3.1" => the importers */
+    const overrides = new Map<string, Set<string>>();
+
+    /** See `dedupeUrl()` */
+    const dedupe = async (url: string, importer: string) => {
+        const result = await dedupeUrl(url, cdn, get);
+        if (result !== url) {
+            log(`Dedupe ${url} => ${result}`);
+            const from = cdn.packageUrl(url)!, to = cdn.packageUrl(result)!;
+            // a range / no version (esm.sh) => only reported if it would have given another version
+            let fromVersion = from.version || "latest";
+            if (!new RegExp(`^${EXACT_VERSION}$`).test(fromVersion)) {
+                try {
+                    fromVersion = `${fromVersion} (${await cdn.resolveVersion(from.name, fromVersion, get)})`;
+                } catch {
+                    // unknown => reported, w/o the exact version
+                }
+            }
+            if (!fromVersion.endsWith(`(${to.version})`)) {
+                const key = `${from.name}: ${fromVersion} => ${to.version}`;
+                if (!overrides.has(key)) overrides.set(key, new Set());
+                overrides.get(key)!.add(labelOf(importer));
+            }
+        }
+        return { path: result, namespace: "cdn" };
+    };
+
     const cdnPlugin: Esbuild.Plugin = {
         name: "cdn",
         setup(b) {
-            b.onResolve({ filter: /^https?:\/\// }, args => ({ path: args.path, namespace: "cdn" }));
-            b.onResolve({ filter: /.*/, namespace: "cdn" }, args => ({
-                path: cdn.resolve(args.path, finalUrls.get(args.importer) ?? args.importer),
-                namespace: "cdn",
-            }));
+            b.onResolve({ filter: /^https?:\/\// }, args => dedupe(args.path, args.importer));
+            b.onResolve({ filter: /.*/, namespace: "cdn" }, args => dedupe(cdn.resolve(args.path, finalUrls.get(args.importer) ?? args.importer), args.importer));
             b.onLoad({ filter: /.*/, namespace: "cdn" }, async args => ({
                 contents: await (await get(args.path)).text(),
                 loader: loaderFor(args.path),
@@ -114,7 +153,11 @@ export async function bundleVendor({
         files.push({ path: asset, contents: new Uint8Array(await (await get(await cdn.assetUrl(asset, get))).arrayBuffer()) });
     }
 
-    return { files, metafile: result.metafile, requests, duplicates: findDuplicates(result.metafile, cdn) };
+    return {
+        files, metafile: result.metafile, requests,
+        duplicates: findDuplicates(result.metafile, cdn, labelOf),
+        overrides: [...overrides].map(([key, importers]) => `${key} (by ${[...importers].join(", ")})`),
+    };
 }
 
 function loaderFor(url: string): Esbuild.Loader {
@@ -153,14 +196,47 @@ function limiter(n: number) {
     return <T>(fn: () => Promise<T>) => new Promise<T>((resolve, reject) => { queue.push({ fn, resolve, reject }); next(); });
 }
 
-/** Same package in several versions => code duplicated (and e.g. 2 Reacts => broken hooks). */
-function findDuplicates(metafile: Esbuild.Metafile, cdn: CdnProvider): string[] {
-    const versions = new Map<string, Set<string>>();
-    for (const input of Object.keys(metafile.inputs)) {
-        const pkg = cdn.packageOf(input.replace(/^cdn:/, ""));
-        if (!pkg) continue;
-        if (!versions.has(pkg.name)) versions.set(pkg.name, new Set());
-        versions.get(pkg.name)!.add(pkg.version);
+/**
+ * Same package in several versions => code duplicated (and e.g. 2 Reacts => broken hooks). For each version: who imports it, i.e. the
+ * packages that import one of its modules. Its own modules (internal imports, esm.sh stubs) are crossed, up to another package.
+ */
+function findDuplicates(metafile: Esbuild.Metafile, cdn: CdnProvider, labelOf: (url: string) => string): string[] {
+    const urlOf = (input: string) => input.replace(/^cdn:/, "");
+    const importersOf = new Map<string, string[]>();
+    for (const [input, { imports }] of Object.entries(metafile.inputs)) {
+        for (const i of imports) {
+            const url = urlOf(i.path);
+            if (!importersOf.has(url)) importersOf.set(url, []);
+            importersOf.get(url)!.push(urlOf(input));
+        }
     }
-    return [...versions].filter(([, v]) => v.size > 1).map(([name, v]) => `${name}: ${[...v].join(", ")}`);
+    const nameOf = (url: string) => (cdn.packageOf(url) ?? cdn.packageUrl(url))?.name;
+
+    /** name => version => who imports it */
+    const versions = new Map<string, Map<string, Set<string>>>();
+    for (const input of Object.keys(metafile.inputs)) {
+        const url = urlOf(input);
+        const pkg = cdn.packageOf(url);
+        if (!pkg) continue;
+        if (!versions.has(pkg.name)) versions.set(pkg.name, new Map());
+        const byVersion = versions.get(pkg.name)!;
+        if (!byVersion.has(pkg.version)) byVersion.set(pkg.version, new Set());
+        const users = byVersion.get(pkg.version)!;
+        // up, through the modules of the same package
+        const seen = new Set([url]);
+        const queue = [url];
+        while (queue.length) {
+            const importers = importersOf.get(queue.shift()!) ?? [];
+            if (!importers.length) users.add(labelOf(""));
+            for (const importer of importers) {
+                if (nameOf(importer) !== pkg.name) users.add(labelOf(importer));
+                else if (!seen.has(importer)) {
+                    seen.add(importer);
+                    queue.push(importer);
+                }
+            }
+        }
+    }
+    return [...versions].filter(([, v]) => v.size > 1)
+        .map(([name, v]) => `${name}: ${[...v].map(([version, users]) => `${version} (by ${[...users].join(", ")})`).join(", ")}`);
 }

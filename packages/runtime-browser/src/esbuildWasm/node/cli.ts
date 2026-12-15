@@ -20,7 +20,7 @@ if (!packageJsonPath || !outDir || !(values.cdn in CDNS)) {
 
 const start = Date.now();
 try {
-    const { files, metafile, requests, duplicates } = await bundleVendorToDir({
+    const { files, metafile, requests, duplicates, overrides } = await bundleVendorToDir({
         packageJsonPath, outDir, cdn: values.cdn as CdnName, dev: values.dev, log: values.verbose ? console.log : undefined,
     });
     for (const [file, out] of Object.entries(metafile.outputs)) {
@@ -28,6 +28,7 @@ try {
         console.log(`${file.replace("__out__/", `${outDir}/`).padEnd(50)} ${String(out.exports.length).padStart(5)} exports  ${(out.bytes / 1024).toFixed(0).padStart(6)} KB`);
     }
     console.log(`${files.length} files, ${requests} requests, ${((Date.now() - start) / 1000).toFixed(1)} s`);
+    for (const o of overrides) console.log(`Version overridden w/ the app's one (to avoid duplicates) ${o}`);
     for (const d of duplicates) console.warn(`WARNING duplicated package (several versions bundled) ${d}`);
 } finally {
     await stopEsbuild();

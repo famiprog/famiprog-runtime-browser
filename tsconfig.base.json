@@ -1,0 +1,17 @@
+{
+    // Common to the packages of this repo; each one extends it (and gives its own `include`).
+    // Type-checking / editor only: the SW transpiles in the browser, Playwright transpiles the tests
+    "compilerOptions": {
+        "target": "ES2022",
+        "lib": ["ES2023", "DOM"],
+        "module": "preserve",
+        "moduleResolution": "bundler",
+        "jsx": "react-jsx",
+        "allowImportingTsExtensions": true,
+        "noEmit": true,
+        "strict": true,
+        // the dummy annotations (`@famiprog/dummy-tad-annotations`) are legacy decorators
+        "experimentalDecorators": true,
+        "skipLibCheck": true
+    }
+}

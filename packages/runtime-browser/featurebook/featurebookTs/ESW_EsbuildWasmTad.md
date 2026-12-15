@@ -76,6 +76,20 @@ they come w/ `"react"` rewritten to an esm.sh URL => 2 Reacts. Hence we use `?ex
 2. The requested dep: served file by file. For `mantine`, around 800. For `phosphor-icons`, around 1600. Boot time is quite big. 
 jsDelivr (`+esm`): ~1 file per package => e.g. 39 downloads vs. 2378 for esm.sh (react, react-dom, mantine, phosphor).
 
+**Dedupe** (all CDNs): a lib may import a dep in a version other than the app's. jsDelivr builds it w/ the versions of the lib's own
+`package.json`: e.g. `react-moveable` imports `react@16` (from its `devDependencies`). esm.sh imports the deps w/o a version
+(=> the latest) or by the lib's range. While the app has e.g. `react@19` => 2 Reacts in the bundle => React error #525
+("A React Element from an older version of React was rendered"). Hence: an import of a package declared by the app
+(in `dependencies`), but in another version => replaced w/ the app's (exact) version. Like a package manager does w/ the peer deps.
+The rule is common (`dedupeUrl()`); a CDN provider only reads / rewrites the version in its URLs, and resolves a range to an exact version.
+The packages not declared by the app may still be bundled in several versions: only reported (console warning).
+
+Report (browser console, CLI), w/ who imports what, e.g.:
+* declared by the app => overridden (info): `react: 16.14.0 => 19.3.1 (by react-selecto@1.26.3, react-moveable@0.56.0)`.
+  A range that resolves anyway to the app's version is not reported;
+* not declared => duplicated (warning): `@egjs/list-differ: 1.0.0 (by @egjs/children-differ@1.0.1), 1.0.1 (by react-moveable@0.56.0)`.
+  "the app" = imported directly by the app (an entry point).
+
 ## Demo
 
 ```sh

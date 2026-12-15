@@ -29,11 +29,17 @@ export function fakeCdn(routes: Record<string, Route>) {
             if (status !== 200) return new Response("Try later", { status });
             route = route.body;
         }
-        const response = new Response(route as string);
-        Object.defineProperty(response, "url", { value: finalUrl }); // read-only, and "" for a constructed Response
-        return response;
+        return withUrl(new Response(route as string), finalUrl);
     };
     return { fetch: fetch as typeof globalThis.fetch, fetched };
+}
+
+/** `url` is read-only, and "" for a constructed Response; kept by `clone()`, as for a real one */
+function withUrl(response: Response, url: string): Response {
+    const clone = response.clone.bind(response);
+    Object.defineProperty(response, "url", { value: url });
+    Object.defineProperty(response, "clone", { value: () => withUrl(clone(), url) });
+    return response;
 }
 
 /** Writes the bundle in a new temp dir; returns a function that imports a file of it. */

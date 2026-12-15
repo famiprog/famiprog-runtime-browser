@@ -16,6 +16,8 @@ export type CdnFetch = (url: string) => Promise<Response>;
 
 export interface CdnProvider {
     name: string;
+    /** The app's ones (e.g. `dependencies`), as given to the provider; what `moduleUrl()` resolves against; and see `dedupeUrl()` */
+    versions: Versions;
     /** E.g. "react/jsx-runtime" => URL of an ESM module exporting it. May use `fetch`, e.g. to resolve a semver range. */
     moduleUrl(specifier: string, fetch: CdnFetch): Promise<string>;
     /** E.g. "@mantine/core/styles.css" => URL of the raw file. */
@@ -24,6 +26,13 @@ export interface CdnProvider {
     resolve(path: string, importerUrl: string): string;
     /** For the duplicates check; `undefined` if the URL is not a module of an exact package version (e.g. a stub). */
     packageOf(url: string): PackageVersion | undefined;
+    /**
+     * For the dedupe (see `dedupeUrl()`): a URL of a package module => its name + the version as written: exact, a range, or "" if none
+     * (e.g. esm.sh "/react?target=es2020" => latest); + the same URL, for another version. `undefined` if not a package URL.
+     */
+    packageUrl(url: string): PackageUrl | undefined;
+    /** E.g. ("react", "^19") => "19.3.1". May use `fetch` (an API, a redirect). */
+    resolveVersion(name: string, range: string, fetch: CdnFetch): Promise<string>;
 
     // "Import map only" npm packages (see packageJsonTree.ts): NOT bundled, but imported from the CDN, via the import map
 
@@ -44,6 +53,10 @@ export interface PackageVersion {
     version: string;
 }
 
+export interface PackageUrl extends PackageVersion {
+    withVersion(version: string): string;
+}
+
 /** Package name => semver range, e.g. `dependencies` from `package.json`. A missing package => latest. */
 export type Versions = Record<string, string>;
 
@@ -61,3 +74,39 @@ export function resolveUrl(path: string, importerUrl: string, bare: (path: strin
 
 /** Exact version, e.g. "19.3.1" or "1.0.0-beta.2"; not "^19", "19", "latest". */
 export const EXACT_VERSION = String.raw`\d+\.\d+\.\d+[^/?]*`;
+
+/**
+ * For `CdnProvider.packageUrl()`: parses URLs like "<origin><prefix><name>[@<version>][/<rest>][?<query>]",
+ * e.g. prefix "/npm/" => "https://cdn.jsdelivr.net/npm/@s/ui@1.0.0/+esm".
+ */
+export function packageUrlParser(prefix: string): (url: string) => PackageUrl | undefined {
+    const regExp = new RegExp(`^${prefix}((?:@[^/@]+/)?[^/@]+)(?:@([^/]+))?(/.*)?$`);
+    return url => {
+        const u = new URL(url);
+        const m = regExp.exec(u.pathname);
+        if (!m) return undefined;
+        const [, name, version = "", rest = ""] = m;
+        return {
+            name,
+            version: decodeURIComponent(version),
+            withVersion: v => {
+                const result = new URL(url);
+                result.pathname = `${prefix}${name}@${v}${rest}`;
+                return result.href;
+            },
+        };
+    };
+}
+
+/**
+ * The dedupe: an import of a package declared by the app (in `versions`), but in another version => the URL of the app's version.
+ * E.g. jsDelivr builds `react-moveable` w/ the `react` of its own package.json (16); esm.sh imports the latest ("/react?...").
+ * W/o this: 2 Reacts (that one and the app's) => broken. Like a package manager does w/ the peer deps.
+ */
+export async function dedupeUrl(url: string, cdn: CdnProvider, fetch: CdnFetch): Promise<string> {
+    const { versions } = cdn;
+    const pkg = cdn.packageUrl(url);
+    if (!pkg || !Object.hasOwn(versions, pkg.name)) return url;
+    const version = await cdn.resolveVersion(pkg.name, versions[pkg.name], fetch);
+    return pkg.version === version ? url : pkg.withVersion(version);
+}

@@ -1,9 +1,10 @@
 import { ComponentType, ReactNode, StrictMode } from "react";
 import { createRoot } from 'react-dom/client';
+import { EditorRuntimePart, type EditorRuntimePartProps } from "./editorRuntimePart/EditorRuntimePart.tsx";
 
 // Editor mode: `?editScreen=<path>` in the page URL, e.g. `?editScreen=src/MainScreen.tsx` => the lib loads `<editScreensDir><path>`
 // (default dir: "./", relative to the page; the extension is mandatory), takes the export named after the file name (w/o extension),
-// e.g. `MainScreen`, and renders it in `editorComponent`. `Main` is not run at all (the app may not compile while the screen is
+// e.g. `MainScreen`, and gives it to `editorComponent`, which renders it. `Main` is not run at all (the app may not compile while the screen is
 // being edited).
 //
 // Security: `import(valueFromUrl)` would accept any URL => a link like `?editScreen=https://evil/x.js` or
@@ -61,31 +62,18 @@ export async function loadEditScreen(id: string, dir = DEFAULT_EDIT_SCREENS_DIR,
     }
 }
 
-/**
- * Message + stack. Chrome: `stack` starts w/ the message. Firefox: `stack` w/o the message, and "" for a failed dynamic import
- * (=> `stack ?? message` showed nothing)
- */
-function errorText(e: Error) {
-    const message = String(e);
-    return !e.stack ? message : e.stack.startsWith(message) ? e.stack : message + "\n" + e.stack;
-}
-
 export class RuntimeBrowserReact {
 
     static rootComponent = ({ children }: { children: ReactNode }) => <StrictMode>{children}</StrictMode>
 
-    static editorComponent = ({ children }: { children: ReactNode }) => <>
-        <p>Editing component</p>
-        <hr />
-        {children}
-    </>
+    static editorComponent: ComponentType<EditorRuntimePartProps> = EditorRuntimePart;
 
     static renderInRootComponent(children: ReactNode) {
         createRoot(document.getElementById('root')!).render(<this.rootComponent>{children}</this.rootComponent>);
     }
 
     /**
-     * `?editScreen=<path>` in the page URL => editor mode: renders that screen in `editorComponent` (see at the top of this file);
+     * `?editScreen=<path>` in the page URL => editor mode: `editorComponent` renders that screen (or the error) (see at the top of this file);
      * `Main` is not run. Else runs `runMain`.
      * @param runMain  not given => `./Main.tsx` (relative to the page, e.g. index.html; not to this file) => its `default.main()`
      * @param editScreensDir  relative to the page; false => editor mode disabled
@@ -95,12 +83,7 @@ export class RuntimeBrowserReact {
         if (id !== null && editScreensDir !== false) {
             const editScreen = await loadEditScreen(id, editScreensDir);
             const Editor = this.editorComponent;
-            const Screen = editScreen.screen;
-            this.renderInRootComponent(<Editor>
-                {Screen
-                    ? <Screen />
-                    : <pre style={{ color: "red", whiteSpace: "pre-wrap" }}>{errorText(editScreen.error)}</pre>}
-            </Editor>);
+            this.renderInRootComponent(<Editor editScreen={editScreen} />);
         } else if (runMain) {
             await runMain();
         } else {

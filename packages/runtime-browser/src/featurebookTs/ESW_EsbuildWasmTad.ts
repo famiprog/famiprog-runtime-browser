@@ -1,12 +1,12 @@
 import type { test_feature_IMO_e2e, test_feature_IMO_npm_e2e, test_feature_M_main_e2e, test_feature_UBC_e2e } from "../../test/ESW_EsbuildWasm.test";
 import type { test_entryOf, test_resolvePackageJsonTree, test_resolvePackageJsonTree_npm, test_resolvePackageJsonTree_order, test_resolvePackageJsonTree_ranges, test_resolvePackageJsonTree_unsupported, test_resolvePackageJsonTree_nodeModules, test_resolvePackageJsonTree_nodeModules_optIn } from "../../test/packageJsonTree.test";
 import type { test_assetsOf, test_importMapOf, test_importMapOf_dirUrl_without_slash, test_specifiersOf } from "../../test/vendorPackageJson.test";
-import type { test_bundleVendor_cjs, test_bundleVendor_duplicates, test_bundleVendor_layout, test_bundleVendor_redirect, test_bundleVendor_retry, test_bundleVendor_esbuildOptions } from "../../test/bundleVendor.test";
+import type { test_bundleVendor_cjs, test_bundleVendor_dedupe, test_bundleVendor_duplicates, test_bundleVendor_layout, test_bundleVendor_redirect, test_bundleVendor_retry, test_bundleVendor_esbuildOptions } from "../../test/bundleVendor.test";
 import type { test_cacheKeyOf } from "../../test/vendorBundleCache.test";
 import type { test_vendorImportMap, test_vendorImportMap_nothing_stored } from "../../test/vendorImportMap.test";
-import type { test_jsDelivrCdn_assetUrl, test_jsDelivrCdn_moduleUrl, test_jsDelivrCdn_moduleUrl_no_version, test_jsDelivrCdn_packageDirUrl } from "../../test/cdnJsDelivr.test";
+import type { test_jsDelivrCdn_assetUrl, test_jsDelivrCdn_dedupe, test_jsDelivrCdn_moduleUrl, test_jsDelivrCdn_moduleUrl_no_version, test_jsDelivrCdn_packageDirUrl } from "../../test/cdnJsDelivr.test";
 import type { test_esmShCdn_packageDirUrl } from "../../test/cdnEsmSh.test";
-import { Scenario, testedBy } from "./dummyTadAnnotations";
+import { Scenario, testedBy } from "@famiprog/dummy-tad-annotations";
 
 export class ESW_EsbuildWasmTad {
 
@@ -73,6 +73,20 @@ export class ESW_EsbuildWasmTad {
      * 2. The requested dep: served file by file. For `mantine`, around 800. For `phosphor-icons`, around 1600. Boot time is quite big. 
      * jsDelivr (`+esm`): ~1 file per package => e.g. 39 downloads vs. 2378 for esm.sh (react, react-dom, mantine, phosphor).
      * 
+     * **Dedupe** (all CDNs): a lib may import a dep in a version other than the app's. jsDelivr builds it w/ the versions of the lib's own
+     * `package.json`: e.g. `react-moveable` imports `react@16` (from its `devDependencies`). esm.sh imports the deps w/o a version
+     * (=> the latest) or by the lib's range. While the app has e.g. `react@19` => 2 Reacts in the bundle => React error #525
+     * ("A React Element from an older version of React was rendered"). Hence: an import of a package declared by the app
+     * (in `dependencies`), but in another version => replaced w/ the app's (exact) version. Like a package manager does w/ the peer deps.
+     * The rule is common (`dedupeUrl()`); a CDN provider only reads / rewrites the version in its URLs, and resolves a range to an exact version.
+     * The packages not declared by the app may still be bundled in several versions: only reported (console warning).
+     *
+     * Report (browser console, CLI), w/ who imports what, e.g.:
+     * * declared by the app => overridden (info): `react: 16.14.0 => 19.3.1 (by react-selecto@1.26.3, react-moveable@0.56.0)`.
+     *   A range that resolves anyway to the app's version is not reported;
+     * * not declared => duplicated (warning): `@egjs/list-differ: 1.0.0 (by @egjs/children-differ@1.0.1), 1.0.1 (by react-moveable@0.56.0)`.
+     *   "the app" = imported directly by the app (an entry point).
+     * 
      * ## Demo
      * 
      * ```sh
@@ -83,6 +97,8 @@ export class ESW_EsbuildWasmTad {
      */
     @Scenario
     feature_CDN_providers() {
+        testedBy<typeof test_bundleVendor_dedupe>();
+        testedBy<typeof test_jsDelivrCdn_dedupe>();
         testedBy<typeof test_feature_M_main_e2e>();
         testedBy<typeof test_jsDelivrCdn_moduleUrl>();
         testedBy<typeof test_jsDelivrCdn_moduleUrl_no_version>();

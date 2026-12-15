@@ -1,5 +1,5 @@
 import type { test_feature_BOOT_stale_SW, test_feature_KS_keep_source, test_feature_TR_transpile_TS_and_TSX } from "../../test/SW_ServiceWorker.test";
-import { Scenario, testedBy } from "./dummyTadAnnotations";
+import { Scenario, testedBy } from "@famiprog/dummy-tad-annotations";
 
 export class SW_ServiceWorkerTad {
 

@@ -1,0 +1,50 @@
+import { Scenario } from "@famiprog/dummy-tad-annotations";
+
+export class ERP_EditorRuntimePartTad {
+
+    /**
+     * The main feature of the editor is to provide RAD like (e.g. Delphi) dev experience. The editor
+     * accepts as input from file ".../MyFile.ts(x)" the export `MyFile`. It can be a React component
+     * (class or function) or a `RadComponent`.
+     *
+     * `EditorRuntimePart` is a React class component. Maybe others will want
+     * to override stuff, or maybe a certain UI lib needs additional logic. The editor doesn't make assumption on the
+     * underlying lib (e.g. `mantine`, `Ant Design`, etc.).
+     *
+     * Select / move / resize is a plugin, for the case we'll want to switch the underlying lib or write our own logic.
+     * The editor only knows the contract `MoveResizeLayerProps`; the implementation is set in `EditorRuntimePart.moveResizeLayer`.
+     * The default one, `MoveableSelectoLayer`, uses `react-moveable` & `react-selecto`. At the end of a move / resize, the plugin
+     * reports the new boxes to the editor (`onLayoutEnd()`).
+     *
+     * The editor iterates over the first level of children. For React: it works at `ReactElement` level,
+     * i.e. it calls the original function, and enriches the elements.
+     */
+    @Scenario
+    feature_M_main() {
+    }
+
+    /**
+     * The elements (first level children) can be selected:
+     * * click => select one; shift + click => add to / remove from the selection;
+     * * drag on an empty zone => selection rectangle (marquee).
+     *
+     * The selection has handles:
+     * * drag => move;
+     * * 8 handles (corners and edges) => resize.
+     *
+     * While moving / resizing: snap to the grid (shown in the background) and to guidelines.
+     *
+     * Result: absolute positioning, i.e. `position: absolute` + `left`, `top`, `width`, `height` (px).
+     */
+    @Scenario
+    feature_MRH_move_resize_handles() {
+    }
+
+    /**
+     * Errors (path outside the dir, missing extension, module w/ compile errors, missing export...) don't crash the page:
+     * they are displayed (message + stack, in red) inside `editorComponent`, in place of the screen.
+     */
+    @Scenario
+    feature_ERR_errors_displayed() {
+    }
+}

@@ -10,9 +10,17 @@
   "packageManager": "yarn@1.22.22",
   "scripts": {
     "prepare": "husky",
-    "test": "yarn workspace @famiprog/runtime-browser test"
+    "test": "yarn workspace @famiprog/runtime-browser test",
+    "serve": "http-server . -c-1 -p 5180",
+    "demo": "yarn serve -o /packages/runtime-browser/demo/"
+  },
+  "scripts/comments": {
+    "serve": "Serves the repo root: the pages need the root node_modules and the sibling packages (e.g. /packages/sample-app-react/)"
   },
   "devDependencies": {
+    "@famiprog-foundation/featurebook": "^0.5.2",
+    "@famiprog/dummy-tad-annotations": "^0.1.0",
+    "http-server": "^14.1.1",
     "husky": "^9.1.7"
   }
 }

@@ -8,11 +8,20 @@ import { countEvaluation, evaluations, fakeCdn, paths, text, writeBundle } from 
 export let test_bundleVendor_layout: any;
 export let test_bundleVendor_redirect: any;
 export let test_bundleVendor_duplicates: any;
+export let test_bundleVendor_dedupe: any;
 export let test_bundleVendor_cjs: any;
 export let test_bundleVendor_retry: any;
 export let test_bundleVendor_esbuildOptions: any;
 
 const ESM = "https://esm.test";
+
+/** As esm.sh does: "/a@<range>/package.json" => 302 => "/a@<exact>/package.json". Here, for the ranges used below: "^<major>" */
+function esmShVersions(exact: Record<string, string>) {
+    return Object.fromEntries(Object.entries(exact).flatMap(([name, version]) => [
+        [`${ESM}/${name}@^${version.split(".")[0]}/package.json`, { redirectTo: `${ESM}/${name}@${version}/package.json` }],
+        [`${ESM}/${name}@${version}/package.json`, `{}`],
+    ]));
+}
 
 test.afterAll(() => esbuild.stop());
 
@@ -22,13 +31,15 @@ test.describe("bundleVendor", () => {
         new ESW_EsbuildWasmTad().feature_M_main();
         const key = "__evaluations_layout_b";
         // `a` and `a/sub` both import `b`; `a` also imports a relative file
+        // the ranges of the app's packages => exact versions (see `dedupeUrl()`), hence the stubs w/ exact versions
         const cdn = fakeCdn({
-            [`${ESM}/a@^1?target=es2020`]: `export * from "/a@1.0.0/es2020/a.mjs";`,
-            [`${ESM}/a@^1/sub?target=es2020`]: `export * from "/a@1.0.0/es2020/sub.mjs";`,
+            ...esmShVersions({ a: "1.0.0", b: "2.0.0" }),
+            [`${ESM}/a@1.0.0?target=es2020`]: `export * from "/a@1.0.0/es2020/a.mjs";`,
+            [`${ESM}/a@1.0.0/sub?target=es2020`]: `export * from "/a@1.0.0/es2020/sub.mjs";`,
             [`${ESM}/a@1.0.0/es2020/a.mjs`]: `import { b } from "/b@^2?target=es2020"; import { helper } from "./util.mjs"; export const a = () => "a+" + b() + "+" + helper();`,
             [`${ESM}/a@1.0.0/es2020/util.mjs`]: `export const helper = () => "util";`,
             [`${ESM}/a@1.0.0/es2020/sub.mjs`]: `import { b } from "/b@^2?target=es2020"; export const sub = () => "sub+" + b();`,
-            [`${ESM}/b@^2?target=es2020`]: `export * from "/b@2.0.0/es2020/b.mjs";`,
+            [`${ESM}/b@2.0.0?target=es2020`]: `export * from "/b@2.0.0/es2020/b.mjs";`,
             [`${ESM}/b@2.0.0/es2020/b.mjs`]: `${countEvaluation(key)} export const b = () => "code-of-b";`,
         });
 
@@ -42,6 +53,8 @@ test.describe("bundleVendor", () => {
         expect((await importBundle("a/sub.js")).sub()).toBe("sub+code-of-b");
         expect(evaluations(key)).toBe(1);
         expect(result.duplicates).toEqual([]);
+        // `/b@^2` (from `a`) => `/b@2.0.0`: the same version => not an override
+        expect(result.overrides).toEqual([]);
     });
 
     test_bundleVendor_redirect = test("bundleVendor(): relative imports resolved against the URL after redirects", async () => {
@@ -70,7 +83,31 @@ test.describe("bundleVendor", () => {
 
         const result = await bundleVendor({ esbuild, cdn: esmShCdn({ versions: {}, origin: ESM }), specifiers: ["x", "y"], fetch: cdn.fetch });
 
-        expect(result.duplicates).toEqual(["c: 1.0.0, 1.1.0"]);
+        // + who imports each version
+        expect(result.duplicates).toEqual(["c: 1.0.0 (by x), 1.1.0 (by y)"]);
+    });
+
+    test_bundleVendor_dedupe = test("bundleVendor(): a package declared by the app, imported in another version => the app's version", async () => {
+        new ESW_EsbuildWasmTad().feature_CDN_providers();
+        // as esm.sh does: deps imported via stubs; `r` w/o version (=> latest, 20), `r/sub` by the lib's range (16); `other` not declared by the app
+        const cdn = fakeCdn({
+            ...esmShVersions({ lib: "1.0.0", r: "19.3.1" }),
+            [`${ESM}/lib@1.0.0?target=es2020`]: `import { r } from "/r?target=es2020"; import { sub } from "/r@^16.8.6/sub?target=es2020"; import { other } from "/other@^1?target=es2020"; export const lib = () => [r, sub, other].join("+");`,
+            [`${ESM}/r@19.3.1?target=es2020`]: `export const r = "r19";`,
+            [`${ESM}/r@19.3.1/sub?target=es2020`]: `export const sub = "sub19";`,
+            [`${ESM}/r?target=es2020`]: `export const r = "r20";`,
+            [`${ESM}/r@^16.8.6/sub?target=es2020`]: `export const sub = "sub16";`,
+            [`${ESM}/other@^1?target=es2020`]: `export const other = "other1";`,
+        });
+
+        const result = await bundleVendor({ esbuild, cdn: esmShCdn({ versions: { lib: "^1", r: "^19" }, origin: ESM }), specifiers: ["lib", "r"], fetch: cdn.fetch });
+
+        expect((await writeBundle(result)("lib.js")).lib()).toBe("r19+sub19+other1");
+        expect(cdn.fetched).not.toContain(`${ESM}/r?target=es2020`);
+        expect(cdn.fetched).not.toContain(`${ESM}/r@^16.8.6/sub?target=es2020`);
+        expect(result.duplicates).toEqual([]);
+        // the latest / the lib's range: not resolvable here => reported w/o exact version; the app's own ranges: not reported
+        expect(result.overrides).toEqual(["r: latest => 19.3.1 (by lib@1.0.0)", "r: ^16.8.6 => 19.3.1 (by lib@1.0.0)"]);
     });
 
     test_bundleVendor_cjs = test("bundleVendor(): CommonJS (not ESM-ized) converted by esbuild", async () => {

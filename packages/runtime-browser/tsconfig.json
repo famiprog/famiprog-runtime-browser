@@ -1,17 +1,6 @@
 {
-    // Type-checking / editor only: the SW transpiles in the browser, Playwright transpiles the tests
+    "extends": "../../tsconfig.base.json",
     "compilerOptions": {
-        "target": "ES2022",
-        "lib": ["ES2023", "DOM"],
-        "module": "preserve",
-        "moduleResolution": "bundler",
-        "jsx": "react-jsx",
-        "allowImportingTsExtensions": true,
-        "noEmit": true,
-        "strict": true,
-        // the dummy annotations (`src/featurebookTs/dummyTadAnnotations.ts`) are legacy decorators
-        "experimentalDecorators": true,
-        "skipLibCheck": true,
         // TS >= 6: `types` defaults to `[]` (before: all `@types/*`). `@types/react` is found via `import "react"`; but `@types/node`
         // declares globals (`process`, `node:*` modules) => must be listed. Note: also visible in browser code (no separate tsconfig, for simplicity)
         "types": ["node"]

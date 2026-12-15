@@ -18,7 +18,9 @@ export default defineConfig({
         { name: "webkit", use: { ...devices["Desktop Safari"] }, grep: /@webkit/ },
     ],
     webServer: {
+        // `serve` is a script of the repo root
         command: "yarn serve",
+        cwd: "../..",
         url: "http://127.0.0.1:5180/packages/runtime-browser/demo/",
         reuseExistingServer: true,
     },

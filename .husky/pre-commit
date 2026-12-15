@@ -1,2 +1,6 @@
 yarn workspace @famiprog/runtime-browser generate-featurebook-ts
 git add packages/runtime-browser/featurebook
+yarn workspace @famiprog/rtb-mantine generate-featurebook-ts
+git add packages/rtb-mantine/featurebook
+yarn workspace @famiprog/rtb-react generate-featurebook-ts
+git add packages/rtb-react/featurebook

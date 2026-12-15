@@ -34,6 +34,7 @@ export interface VendorBundleMeta {
     requests: number;
     seconds: number;
     duplicates: string[];
+    overrides: string[];
 }
 
 export interface EnsureVendorBundleOptions {
@@ -73,7 +74,7 @@ export async function ensureVendorBundle({ packageJson, dirUrl, cdn = DEFAULT_CD
     const start = performance.now();
     const esbuild = await loadEsbuild();
     let requests = 0;
-    const { files, duplicates } = await bundleVendor({
+    const { files, duplicates, overrides } = await bundleVendor({
         esbuild,
         cdn: CDNS[cdn](packageJson.dependencies, false),
         specifiers: specifiersOf(packageJson),
@@ -81,13 +82,14 @@ export async function ensureVendorBundle({ packageJson, dirUrl, cdn = DEFAULT_CD
         esbuildOptions,
         log: msg => onRequest(++requests, msg),
     });
+    for (const o of overrides) console.info(`vendor bundle: version overridden w/ the app's one (to avoid duplicates) ${o}`);
     for (const d of duplicates) console.warn(`vendor bundle: duplicated package (several versions bundled) ${d}`);
 
     // Fresh cache; meta last => an interrupted build is not taken as complete
     await caches.delete(CACHE_NAME);
     const cache = await caches.open(CACHE_NAME);
     await Promise.all(files.map(f => cache.put(new URL(f.path, dirUrl), new Response(f.contents as Uint8Array<ArrayBuffer> /* esbuild: not shared memory */, { headers: { "Content-Type": contentType(f.path) } }))));
-    const meta: VendorBundleMeta = { key, date: new Date().toISOString(), files: files.length, requests, seconds: Math.round((performance.now() - start) / 1000), duplicates };
+    const meta: VendorBundleMeta = { key, date: new Date().toISOString(), files: files.length, requests, seconds: Math.round((performance.now() - start) / 1000), duplicates, overrides };
     await cache.put(metaUrl, new Response(JSON.stringify(meta), { headers: { "Content-Type": "application/json" } }));
 
     await checkServedBySw(metaUrl);
