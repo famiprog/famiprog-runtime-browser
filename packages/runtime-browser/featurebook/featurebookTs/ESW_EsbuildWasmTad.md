@@ -229,7 +229,7 @@ What comes from `node_modules`:
 ```sh
 yarn serve
 # Go to /packages/sample-app-react/  (the app)
-# Go to /packages/sample-app-react/?editScreen=src/DemoKeepSource.tsx  (an example from rtb-mantine + its source)
+# Go to /packages/sample-app-react/?editScreenFile=src/DemoKeepSource.tsx&editScreenComp=DemoKeepSource  (an example from rtb-mantine + its source)
 ```
 </td></tr>
 </table>

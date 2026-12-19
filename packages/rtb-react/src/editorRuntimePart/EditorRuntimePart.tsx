@@ -1,6 +1,6 @@
 import { Children, cloneElement, Component, createRef, Fragment, isValidElement, memo, type ComponentClass, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { EditScreen } from "../RuntimeBrowserReact.tsx";
+import type { EditScreen } from "./editScreen.ts";
 import { MoveableSelectoLayer } from "./MoveableSelectoLayer.tsx";
 import type { LayoutChange, LayoutTarget, MoveResizeLayerProps } from "./MoveResizeLayer.ts";
 
@@ -40,6 +40,28 @@ function classNames(...names: Array<string | undefined>) {
 }
 
 type ElementProps = { className?: string, style?: CSSProperties, children?: ReactNode };
+
+interface ScreenErrorBoundaryProps {
+    renderError: (error: Error) => ReactNode;
+    children: ReactNode;
+}
+
+/**
+ * An error while rendering the screen (e.g. `Button is not defined`: the module loads, the function fails when called) => `renderError`
+ * in place of the screen, as for the load errors. W/o it, React unmounts the whole page. Cf. `ERP_EditorRuntimePartTad.feature_ERR_errors_displayed`.
+ */
+class ScreenErrorBoundary extends Component<ScreenErrorBoundaryProps, { error?: Error }> {
+
+    state: { error?: Error } = {};
+
+    static getDerivedStateFromError(error: unknown) {
+        return { error: error instanceof Error ? error : new Error(String(error)) };
+    }
+
+    render() {
+        return this.state.error ? this.props.renderError(this.state.error) : this.props.children;
+    }
+}
 
 /**
  * The part of the editor that runs in the page of the app: renders the edited screen and lets the user select / move / resize
@@ -89,7 +111,12 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
         return <>
             {this.renderHeader()}
             <div ref={this.screenContainerRef}>
-                {editScreen.screen ? this.renderScreen(editScreen.screen) : this.renderError(editScreen.error)}
+                {editScreen.screen
+                    // keyed: another screen => w/o the error of the previous one
+                    ? <ScreenErrorBoundary key={editScreen.id + "#" + editScreen.exportName} renderError={error => this.renderError(error)}>
+                        {this.renderScreen(editScreen.screen)}
+                    </ScreenErrorBoundary>
+                    : this.renderError(editScreen.error)}
             </div>
             {/* Inside the area => same DOM container (and hence coordinates) as the targets */}
             {area && createPortal(this.renderMoveResizeLayer(area), area)}
@@ -98,7 +125,7 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
 
     protected renderHeader(): ReactNode {
         return <>
-            <p>Editing component</p>
+            <p>Editing component <b>{this.props.editScreen.exportName ?? "?"}</b> from <b>{this.props.editScreen.id}</b></p>
             <hr />
         </>;
     }

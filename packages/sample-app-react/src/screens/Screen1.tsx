@@ -1,10 +1,6 @@
 import { Button, Checkbox, TextInput } from '@mantine/core';
 
-/**
- * A screen w/ absolute positioning (RAD / Delphi style). Open w/ the editor mode: `index.html?editScreen=src/DemoEditorScreen.tsx`
- * => select (click, shift + click, marquee), move, resize the elements.
- */
-export function DemoEditorScreen() {
+export function Screen1() {
     return <div style={{ width: 600, height: 400, border: "1px solid #ced4da" }}>
         <TextInput label="Name" style={{ position: "absolute", left: 20, top: 20, width: 260, height: 60 }} />
         <Checkbox label="Remember me" style={{ position: "absolute", left: 20, top: 100, width: 160, height: 30 }} />

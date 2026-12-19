@@ -177,7 +177,7 @@ test.describe("ESW_EsbuildWasm", () => {
      *   workspace), which declares `@mantine/core` + `"@famiprog/rtb-react": "^0.1.0"` (a workspace), which declares `react`, `react-dom` + their
      *   `extraSpecifiers`; no `importmap-extra` in its index.html. Its `src/DemoKeepSource.tsx` shows one example (`Button_Basic`)
      *   + its source (`sourceOf()`, i.e. "@keepSource")
-     * * WHEN the page is opened in editor mode, on that screen (`?editScreen=src/DemoKeepSource.tsx`)
+     * * WHEN the page is opened in editor mode, on that screen (`?editScreenFile=src/DemoKeepSource.tsx&editScreenComp=DemoKeepSource`)
      * * THEN the example is rendered w/ Mantine (=> the deps of the whole tree were bundled and are in the import map;
      *   `RuntimeBrowserMantine` added the `MantineProvider`)
      * * THEN its source is shown (=> `@famiprog/rtb-mantine` is not bundled: imported via the import map, transpiled by the SW)
@@ -192,7 +192,7 @@ test.describe("ESW_EsbuildWasm", () => {
         const firstPageError = firstPageErrorOf(page);
 
         // WHEN
-        await page.goto("/packages/sample-app-react/index.html?editScreen=src/DemoKeepSource.tsx");
+        await page.goto("/packages/sample-app-react/index.html?editScreenFile=src/DemoKeepSource.tsx&editScreenComp=DemoKeepSource");
 
         // THEN
         await Promise.race([

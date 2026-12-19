@@ -3,11 +3,31 @@ Go to [Featurebook > Index](../FEATUREBOOK.md)
 
 ## TOC
 
+* [`@Scenario` `feature_LC_load_component()`](#feature_LC_load_component)
 * [`@Scenario` `feature_M_main()`](#feature_M_main)
 * [`@Scenario` `feature_MRH_move_resize_handles()`](#feature_MRH_move_resize_handles)
 * [`@Scenario` `feature_ERR_errors_displayed()`](#feature_ERR_errors_displayed)
 
 ## Scenarios
+
+<a id="feature_LC_load_component"></a>
+<table>
+<tr><td> 
+
+`@Scenario` `feature_LC_load_component()`<br />
+</td></tr>
+<tr><td>
+
+Looks at query string to load the component.
+
+E.g. `?editScreenFile=src/MainScreen.tsx&editScreenComp=MyComp`
+
+Loads that file and that exported comp which can be:
+* a React component/function
+* a React component/class
+* 🟠 TODO a `RadComponent`
+</td></tr>
+</table>
 
 <a id="feature_M_main"></a>
 <table>
@@ -18,8 +38,6 @@ Go to [Featurebook > Index](../FEATUREBOOK.md)
 <tr><td>
 
 The main feature of the editor is to provide RAD like (e.g. Delphi) dev experience. The editor
-accepts as input from file ".../MyFile.ts(x)" the export `MyFile`. It can be a React component
-(class or function) or a `RadComponent`.
 
 `EditorRuntimePart` is a React class component. Maybe others will want
 to override stuff, or maybe a certain UI lib needs additional logic. The editor doesn't make assumption on the
@@ -67,5 +85,6 @@ Result: absolute positioning, i.e. `position: absolute` + `left`, `top`, `width`
 
 Errors (path outside the dir, missing extension, module w/ compile errors, missing export...) don't crash the page:
 they are displayed (message + stack, in red) inside `editorComponent`, in place of the screen.
+Idem for errors while rendering the component (e.g. `Button is not defined`, because not imported).
 </td></tr>
 </table>

@@ -1,11 +1,27 @@
-import { Scenario } from "@famiprog/dummy-tad-annotations";
+import { Scenario, testedBy } from "@famiprog/dummy-tad-annotations";
+import type { test_feature_ERR_missing_comp, test_feature_ERR_render_error, test_feature_LC_demo_links, test_feature_MRH_moveable } from "../../test/ERP_EditorRuntimePart.test";
+import type { test_loadEditScreen_comp_required } from "../../test/editScreen.test";
 
 export class ERP_EditorRuntimePartTad {
 
     /**
+     * Looks at query string to load the component.
+     * 
+     * E.g. `?editScreenFile=src/MainScreen.tsx&editScreenComp=MyComp`
+     * 
+     * Loads that file and that exported comp which can be:
+     * * a React component/function
+     * * a React component/class
+     * * 🟠 TODO a `RadComponent`
+     */
+    @Scenario
+    feature_LC_load_component() {
+        testedBy<typeof test_feature_LC_demo_links>();
+        testedBy<typeof test_loadEditScreen_comp_required>();
+    }
+
+    /**
      * The main feature of the editor is to provide RAD like (e.g. Delphi) dev experience. The editor
-     * accepts as input from file ".../MyFile.ts(x)" the export `MyFile`. It can be a React component
-     * (class or function) or a `RadComponent`.
      *
      * `EditorRuntimePart` is a React class component. Maybe others will want
      * to override stuff, or maybe a certain UI lib needs additional logic. The editor doesn't make assumption on the
@@ -38,13 +54,17 @@ export class ERP_EditorRuntimePartTad {
      */
     @Scenario
     feature_MRH_move_resize_handles() {
+        testedBy<typeof test_feature_MRH_moveable>();
     }
 
     /**
      * Errors (path outside the dir, missing extension, module w/ compile errors, missing export...) don't crash the page:
      * they are displayed (message + stack, in red) inside `editorComponent`, in place of the screen.
+     * Idem for errors while rendering the component (e.g. `Button is not defined`, because not imported).
      */
     @Scenario
     feature_ERR_errors_displayed() {
+        testedBy<typeof test_feature_ERR_missing_comp>();
+        testedBy<typeof test_feature_ERR_render_error>();
     }
 }

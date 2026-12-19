@@ -1,4 +1,6 @@
-import { Scenario } from "@famiprog/dummy-tad-annotations";
+import { Scenario, testedBy } from "@famiprog/dummy-tad-annotations";
+import type { test_feature_BOOT } from "../../test/RTB_RuntimeBrowserReact.test";
+import type { test_editScreenUrl_security } from "../../test/editScreen.test";
 
 export class RTB_RuntimeBrowserReactTad {
 
@@ -9,26 +11,26 @@ export class RTB_RuntimeBrowserReactTad {
      * Convention over configuration: w/o args, imports `./src/Main.tsx` (relative to the page) and runs `main()` of its default
      * export (e.g. `export default class Main { static main() {...} }`). Can be customized (arg `runMain`).
      *
-     * Editor mode: if the page is opened w/ `?editScreen=<path>`, e.g. `?editScreen=src/MainScreen.tsx`, then
+     * Editor mode: if the page is opened w/ `?editScreenFile=...` (cf. `(ERP/LC)`), then
      * `RuntimeBrowserReact.runEditorOrMain()` doesn't run `Main` at all (the app may not compile while the screen is being edited).
-     * Instead, it loads the module of the screen (the extension is mandatory), takes the export named after the file name, e.g.
-     * `MainScreen`, and renders it as children of `RuntimeBrowserReact.editorComponent` (by default `EditorRuntimePart`, overridable),
-     * itself inside `rootComponent`. Arg `editScreensDir = false` => editor mode disabled.
+     * Uses `RuntimeBrowserReact.editorComponent` (by default `EditorRuntimePart`, overridable).
+     * Arg `editScreensDir = false` => editor mode disabled.
      *
      * ## Demo
      *
      * ```sh
      * yarn demo
-     * # click "sample-app-react", then the links of the page (e.g. ?editScreen=src/DemoKeepSource.tsx)
+     * # click "sample-app-react", then the links of the page (e.g. ?editScreenFile=src/DemoKeepSource.tsx&editScreenComp=DemoKeepSource)
      * ```
      */
     @Scenario
     feature_BOOT() {
+        testedBy<typeof test_feature_BOOT>();
     }
 
     /**
-     * Editor mode: `import(valueFromUrl)` would accept any URL => a link like `?editScreen=https://evil/x.js` or
-     * `?editScreen=data:text/javascript,...` would run foreign code in the app's origin. So the lib builds the URL itself
+     * Editor mode: `import(valueFromUrl)` would accept any URL => a link like `?editScreenFile=https://evil/x.js` or
+     * `?editScreenFile=data:text/javascript,...` would run foreign code in the app's origin. So the lib builds the URL itself
      * (page URL + `editScreensDir` + path) and checks that the result is:
      * * same origin => no `https://evil/...`, `//evil/...`, `data:...`;
      * * AND under the dir => no `../`, no `/...` (the same origin may serve other apps, e.g. Live Server serves the whole workspace).
@@ -37,6 +39,7 @@ export class RTB_RuntimeBrowserReactTad {
      */
     @Scenario
     feature_SEC_security() {
+        testedBy<typeof test_editScreenUrl_security>();
     }
 
 }

@@ -1,3 +1,4 @@
+export * from "./editorRuntimePart/editScreen.ts";
 export * from "./RuntimeBrowserReact.tsx";
 export * from "./editorRuntimePart/EditorRuntimePart.tsx";
 export * from "./editorRuntimePart/MoveResizeLayer.ts";
