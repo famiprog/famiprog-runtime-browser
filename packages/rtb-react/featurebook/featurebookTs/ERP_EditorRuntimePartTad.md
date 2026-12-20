@@ -50,6 +50,21 @@ reports the new boxes to the editor (`onLayoutEnd()`).
 
 The editor iterates over the first level of children. For React: it works at `ReactElement` level,
 i.e. it calls the original function, and enriches the elements.
+
+Only if the root is an "absolute parent": its `ReactElement` has `style={{ position: "relative", ... }}` (other keys allowed). Only this
+counts: not a CSS class, Mantine's `pos="relative"`, etc. Same rule as in the VS Code extension (`(OUT/UI_M)`). Otherwise: no enrichment,
+the screen is shown as is (a plain preview). The editor doesn't add `position: relative` itself.
+
+After the render, if the root's DOM element is still `position: static` (i.e. the root component doesn't pass `style` to its DOM element):
+a message "The root doesn't apply `style`: wrap it in a `<div>`" and no enrichment.
+
+The id of an element: its `data-compName` prop (read on the `ReactElement`, it doesn't need to reach the DOM). It's the link w/ the
+source / the Outline (selection, both directions). Same id on several elements: selecting one selects all.
+
+Communication w/ the host (e.g. the VS Code webview that contains the page in an iframe): `postMessage`, both directions, w/ the ids:
+the host sets the selection; the editor reports its selection changes. Other origin => check where messages come from.
+The types: `hostProtocol.ts`, that a host imports alone: `@famiprog/rtb-react/hostProtocol`. When loaded, the page says `ready` =>
+the host answers w/ `select` (its current selection).
 </td></tr>
 </table>
 
@@ -72,6 +87,12 @@ The selection has handles:
 While moving / resizing: snap to the grid (shown in the background) and to guidelines.
 
 Result: absolute positioning, i.e. `position: absolute` + `left`, `top`, `width`, `height` (px).
+
+Element w/o id (no `data-compName`): can be selected, but w/ red handles; no move / resize (the result couldn't be written back to the
+source). Not linked to the Outline.
+
+Clicks etc. don't reach the app (e.g. a button's `onClick`, a checkbox toggle, a link): the area blocks them, after select / move / resize
+got them.
 </td></tr>
 </table>
 
