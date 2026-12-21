@@ -1,5 +1,5 @@
 import { Scenario, testedBy } from "@famiprog/dummy-tad-annotations";
-import type { test_feature_ERR_missing_comp, test_feature_ERR_render_error, test_feature_LC_demo_links, test_feature_M_host_selection, test_feature_MODE, test_feature_MRH_illegal, test_feature_MRH_moveable } from "../../test/ERP_EditorRuntimePart.test";
+import type { test_feature_ERR_missing_comp, test_feature_ERR_render_error, test_feature_LC_demo_links, test_feature_M_host_selection, test_feature_MODE, test_feature_MRH_illegal, test_feature_MRH_moveable, test_feature_MRW_absolute_wo_size, test_feature_MRW_protocol } from "../../test/ERP_EditorRuntimePart.test";
 import type { test_loadEditScreen_comp_required } from "../../test/editScreen.test";
 
 export class ERP_EditorRuntimePartTad {
@@ -106,6 +106,94 @@ export class ERP_EditorRuntimePartTad {
     feature_MRH_move_resize_handles() {
         testedBy<typeof test_feature_MRH_moveable>();
         testedBy<typeof test_feature_MRH_illegal>();
+    }
+
+    /**
+     * 🎛️A drag (that moves or resizes the selection) ends => a small moveable window appears.
+     * * Placement: close to the cursor, at the right of the selection's bounding box. We use a Mantine component that knows to 
+     * reposition itself to be fully in the screen.
+     * 
+     * Single selection:
+     * 1. `X`, `Y`, `W`, `H` (px), editable (`NumberInput`: typing, or up/down in a field). A changed value is highlighted;
+     * 2. next to each: the delta from before the drag; idem cf. above: `NumberInput`; editable; highlight;
+     *
+     * Multiple selection: the fields cf. 1/ are disabled. The window says how many components. Delta inputs are usable. 
+     * 
+     * Even w/ window open, the system behaves live before, accepting mouse or keyboard interaction. It's not w/ a "modal" effect. 
+     * If dragging (again) then close the window. It will display again on drop. Maybe the user wants to drop at the place of the window.
+     * 
+     * <details>
+     * 
+     * While open:
+     * * another drag of the same selection => cumulated in the same window (deltas from before the 1st drag);
+     * * the selection changes (incl. a drag of something else) => implicit `Accept`;
+     * * the page reloads (e.g. the screen's code changed) => implicit `Reject` (nothing to restore).
+     * </details>
+     * 
+     * Multiple selection, a delta typed => applied to all. A delta that differs between the components (e.g. a group resize) => the field
+     * is empty ("mixed").
+     *
+     * Typing / nudging don't snap to the grid (only the mouse does).
+     *
+     * ## Keyboard
+     * 
+     * If the focus is in one of the input boxed: we don't do anything. The `NumberInputs` have logic that
+     * listen to the keyboard up/down to increase/decrease.
+     * 
+     * Else, we listen to the keyboard. Arrow keys => nudge the operation: move => `X` / `Y`;
+     * resize => `W` / `H`. 1px; Shift + arrow => 10px. The action of the keys depend on what operation was
+     * initially done w/ the mouse:
+     * * move: arrows move
+     * * resize: arrows resize
+     * * if resize from an anchor from N => vertical axis = move + resize (the effect: resize upward)
+     * * if resize from an anchor from W => horizontal axis = move + resize
+     * * that means that if the anchor N + W (top/left) is used, both directions have move + resize
+     * 
+     * Each change is shown live in the page (the component moves / resizes as the user types).
+     * 
+     * NOTE: the focus might be: inside the iframe: hence listeners in the iframe. Or on the window/webview: hence listeners
+     * there also
+     * 
+     * ## Buttons
+     *
+     * * `Accept` (or Enter) => 
+     *   * the new boxes are written in the file (the `style` of each component)
+     *   * save (=> the screen reloads cf. Live Server; not our code; a flicker will happen).
+     * * `Reject` (or Esc) => the components go back where they were before the drag. Nothing written.
+     *
+     * Write to file by the extension, via `TsDocument` (cf. `(OUT/RTU)`); all the components in one edit (=> one undo).
+     * After our edit, the line should look like this:
+     * 
+     * ```tsx
+     *  <Button data-compName="myButton" style={{ position: "absolute", left: 20, top: 120, width: 120, height: 40 }}
+     *      otherProp="...">My Button
+     * ```
+     * 
+     * I.e. on first line: only tag name, `data-compName`, `style`. Everything else (including content), on next line.
+     * Inside `style`, "our props" are the first.
+     * 
+     * ## Purpose
+     * 
+     * * fine tuning: typing in the fields, up/down in a field (cf. Mantine's `NumberInput`), or arrows;
+     * * cancel a miss-click: click to select, but a micro drag happens. I observed this happens more often than I originally thought;
+     * * we decided to always show the window, even after a mouse-only operation. This way, the user discovers from the beginning that
+     * he/she can fine tune. Alternative: show this elsewhere (e.g. a permanent panel): hurts discoverability, and/or occupies a lot of
+     * space when not needed. This way, we do occupy space, but only at the end of a move / resize: when fine tuning is likely needed.
+     *
+     * <details>
+     *
+     * * The page has no UI of its own (cf. `feature_M_main`) => the window is shown by the parent (the webview), over the iframe. The
+     * protocol: page -> host `layoutEnded` (ids, boxes before / after, the handle used, the selection's rect and the mouse, in the page's
+     * viewport: the host adds the iframe's offset), `keyDown`; host -> page `setLayout` (fine tuning, `Reject`), `moveResizeWindow`
+     * (opened / closed => the page forwards the keys, or not).
+     * * Placement: Mantine's `FloatingWindow` (movable, kept in the viewport while dragged). It doesn't place itself next to something =>
+     * the initial position is computed by us: at the right of the selection, at the height of the mouse; no room => at its left.
+     * </details>
+     */
+    @Scenario
+    feature_MRW_move_resize_window() {
+        testedBy<typeof test_feature_MRW_protocol>();
+        testedBy<typeof test_feature_MRW_absolute_wo_size>();
     }
 
     /**

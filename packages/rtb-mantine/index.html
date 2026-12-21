@@ -14,6 +14,9 @@
 
         await ensureSwInstalledAndDepsBundledAndRun({
             packageJsonUrl: "./package.json",
+            // Dev, in the workspace of famiprog-runtime-browser => the deps from its node_modules (=> rtb-react: its local sources;
+            // not published on npm => CDN mode would fail)
+            nodeModules: "../../node_modules/",
             app: async () => {
                 await import("./App.tsx");
             },

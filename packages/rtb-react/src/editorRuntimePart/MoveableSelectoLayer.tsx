@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import Moveable, { type OnDrag, type OnResize } from "react-moveable";
 import Selecto from "react-selecto";
-import type { LayoutBox, LayoutChange, LayoutTarget, MoveResizeLayerProps } from "./MoveResizeLayer.ts";
+import type { LayoutBox, LayoutChange, LayoutOperation, LayoutTarget, MoveResizeLayerProps } from "./MoveResizeLayer.ts";
 
 /** Relative to the padding box of `area`, i.e. the reference of `left` / `top` for `position: absolute` */
 export function boxOf(target: LayoutTarget, area: HTMLElement): LayoutBox {
@@ -15,20 +15,25 @@ export function boxOf(target: LayoutTarget, area: HTMLElement): LayoutBox {
     };
 }
 
+const BOX_KEYS = ["left", "top", "width", "height"] as const;
+
 /**
- * Targets not yet absolute (e.g. in the normal flow) => absolute, w/ their current box. All are measured first, then changed
- * (otherwise changing one would move the next ones).
+ * => each target: absolute, w/ its box in the inline style (`left`, `top`, `width`, `height`, px), as `boxOfStyle()` reads it. Not yet
+ * absolute (e.g. in the normal flow) => all 4 from its current box. Already absolute (e.g. written in the source by an `Accept`, w/o
+ * `width` / `height`: a move) => only the missing ones; the others are kept (e.g. `left` != the measured one if a margin). All are
+ * measured first, then changed (otherwise changing one would move the next ones).
  */
 function makeAbsolute(targets: LayoutTarget[], area: HTMLElement) {
-    const toChange = targets.filter(t => getComputedStyle(t).position !== "absolute").map(t => ({ t, box: boxOf(t, area) }));
-    for (const { t, box } of toChange) {
-        Object.assign(t.style, {
-            position: "absolute",
-            left: box.left + "px",
-            top: box.top + "px",
-            width: box.width + "px",
-            height: box.height + "px",
-        });
+    const toChange = targets.map(t => {
+        const absolute = getComputedStyle(t).position === "absolute";
+        const keys = BOX_KEYS.filter(k => !absolute || !/^-?[\d.]+px$/.test(t.style[k]));
+        return { t, keys, box: keys.length === 0 ? undefined : boxOf(t, area) };
+    });
+    for (const { t, keys, box } of toChange) {
+        if (box) {
+            t.style.position = "absolute";
+            keys.forEach(k => t.style[k] = box[k] + "px");
+        }
     }
 }
 
@@ -45,8 +50,11 @@ function boxOfStyle(target: LayoutTarget): LayoutBox {
     return { left: parseFloat(left), top: parseFloat(top), width: parseFloat(width), height: parseFloat(height) };
 }
 
-function layoutChanges(targets: LayoutTarget[]): LayoutChange[] {
-    return targets.map(target => ({ target, box: boxOfStyle(target) }));
+/** The current operation: started by `onDragStart` / `onResizeStart` (and their group variants), reported by `onRenderEnd` */
+interface CurrentOperation extends LayoutOperation {
+    before: Map<LayoutTarget, LayoutBox>;
+    /** `onLayoutStart()` called, i.e. a 1st movement happened */
+    started: boolean;
 }
 
 function applyResize(e: OnResize) {
@@ -57,8 +65,9 @@ function applyResize(e: OnResize) {
 }
 
 /** The default implementation of `MoveResizeLayerProps` (see there for the contract), w/ `react-moveable` (handles, move, resize, snap) + `react-selecto` (click, shift + click, marquee) */
-export function MoveableSelectoLayer({ area, selectableTargets, selected, onSelectedChange, gridSize, onLayoutEnd }: MoveResizeLayerProps) {
+export function MoveableSelectoLayer({ area, selectableTargets, selected, onSelectedChange, gridSize, onLayoutStart, onLayoutEnd, layoutRevision }: MoveResizeLayerProps) {
     const moveableRef = useRef<Moveable>(null);
+    const operationRef = useRef<CurrentOperation>(undefined);
     const selectoRef = useRef<Selecto>(null);
     // `inset: 0` => its corner = the padding box of the area = the origin of `left` / `top` (and of the grid drawn in the background).
     // The area itself as snap container => snaps relative to its border box => e.g. 1px off w/ a 1px border
@@ -69,6 +78,38 @@ export function MoveableSelectoLayer({ area, selectableTargets, selected, onSele
     useEffect(() => {
         selectoRef.current?.setSelectedTargets(selected);
     }, [selected]);
+    // the editor changed the boxes (e.g. fine tuning from the host) => the handles follow
+    useEffect(() => {
+        moveableRef.current?.updateRect();
+    }, [layoutRevision]);
+
+    /** After `makeAbsolute()` => the style has the box */
+    function start(targets: LayoutTarget[], kind: LayoutOperation["kind"], direction: number[] = [0, 0]) {
+        makeAbsolute(targets, area);
+        operationRef.current = { kind, direction: [direction[0], direction[1]], before: new Map(targets.map(t => [t, boxOfStyle(t)])), started: false };
+    }
+
+    /** At each movement; only the 1st one is reported */
+    function moving() {
+        const operation = operationRef.current;
+        if (operation && !operation.started) {
+            operation.started = true;
+            onLayoutStart();
+        }
+    }
+
+    function end(targets: LayoutTarget[]) {
+        const operation = operationRef.current;
+        operationRef.current = undefined;
+        if (!operation) {
+            return;
+        }
+        // a simple click (no movement) => nothing reported. A movement that snapped back (nothing changed) => reported anyway: the start was
+        const changes: LayoutChange[] = targets.map(target => ({ target, before: operation.before.get(target) ?? boxOfStyle(target), box: boxOfStyle(target) }));
+        if (operation.started) {
+            onLayoutEnd(changes, { kind: operation.kind, direction: operation.direction });
+        }
+    }
 
     return <>
         <div ref={gridOriginRef} style={{ position: "absolute", inset: 0, pointerEvents: "none" }} />
@@ -92,16 +133,16 @@ export function MoveableSelectoLayer({ area, selectableTargets, selected, onSele
             elementSnapDirections={directions}
             elementGuidelines={selectableTargets().filter(t => !selected.includes(t))}
 
-            onDragStart={e => makeAbsolute([e.target], area)}
-            onDrag={applyDrag}
-            onDragGroupStart={e => makeAbsolute(e.targets, area)}
-            onDragGroup={e => e.events.forEach(applyDrag)}
-            onResizeStart={e => makeAbsolute([e.target], area)}
-            onResize={applyResize}
-            onResizeGroupStart={e => makeAbsolute(e.targets, area)}
-            onResizeGroup={e => e.events.forEach(applyResize)}
-            onRenderEnd={e => e.isDrag && onLayoutEnd(layoutChanges([e.target]))}
-            onRenderGroupEnd={e => e.isDrag && onLayoutEnd(layoutChanges(e.targets))}
+            onDragStart={e => start([e.target], "move")}
+            onDrag={e => { moving(); applyDrag(e); }}
+            onDragGroupStart={e => start(e.targets, "move")}
+            onDragGroup={e => { moving(); e.events.forEach(applyDrag); }}
+            onResizeStart={e => start([e.target], "resize", e.direction)}
+            onResize={e => { moving(); applyResize(e); }}
+            onResizeGroupStart={e => start(e.targets, "resize", e.direction)}
+            onResizeGroup={e => { moving(); e.events.forEach(applyResize); }}
+            onRenderEnd={e => e.isDrag && end([e.target])}
+            onRenderGroupEnd={e => e.isDrag && end(e.targets)}
 
             // A click inside a group selection => (de)select the clicked element, e.g. w/ shift
             onClickGroup={e => selectoRef.current?.clickTarget(e.inputEvent, e.inputTarget)}

@@ -50,6 +50,66 @@ export interface PageIllegalSelectAttempt extends EditorHostMessageBase {
     element: IllegalElement;
 }
 
+/** px, integers. `left` / `top`: relative to the area (the root of the screen), as for `position: absolute`. Cf. `LayoutBox` of `MoveResizeLayer` */
+export interface MoveResizeBox {
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+}
+
+/** In the viewport of the page (`getBoundingClientRect()`); the host adds the offset of the iframe */
+export interface ViewportRect {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+}
+
+/**
+ * Cf. `ERP_EditorRuntimePartTad.feature_MRW_move_resize_window`. `direction`: of the handle used for a resize, e.g. `[-1, -1]` = top-left
+ * (N + W), `[1, 0]` = E; `[0, 0]` for a move
+ */
+export interface MoveResizeOperation {
+    kind: "move" | "resize";
+    direction: [number, number];
+}
+
+/** Page -> host: a move / resize (by the mouse) started (the 1st movement; not at the mouse down) => the host hides the window */
+export interface PageLayoutStarted extends EditorHostMessageBase {
+    type: "layoutStarted";
+}
+
+/** Page -> host: a move / resize (by the mouse) ended => the host shows the window */
+export interface PageLayoutEnded extends EditorHostMessageBase {
+    type: "layoutEnded";
+    operation: MoveResizeOperation;
+    items: { id: string, before: MoveResizeBox, after: MoveResizeBox }[];
+    /** The bounding box of the selection */
+    selectionRect: ViewportRect;
+    /** Where the mouse was at the end */
+    mouse: { x: number, y: number };
+}
+
+/** Page -> host: a key while the window is open (cf. `HostMoveResizeWindow`), the focus being in the page (and not in an input) */
+export interface PageKeyDown extends EditorHostMessageBase {
+    type: "keyDown";
+    key: "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown" | "Enter" | "Escape";
+    shiftKey: boolean;
+}
+
+/** Host -> page: set the boxes (fine tuning, `Reject`). Shown at once; not written anywhere by the page */
+export interface HostSetLayout extends EditorHostMessageBase {
+    type: "setLayout";
+    boxes: { id: string, box: MoveResizeBox }[];
+}
+
+/** Host -> page: the window opened / closed => the page forwards the keys (`PageKeyDown`), or not */
+export interface HostMoveResizeWindow extends EditorHostMessageBase {
+    type: "moveResizeWindow";
+    opened: boolean;
+}
+
 /** Host -> page: select these elements (and only them) */
 export interface HostSelect extends EditorHostMessageBase {
     type: "select";
@@ -57,8 +117,11 @@ export interface HostSelect extends EditorHostMessageBase {
     ids: string[];
 }
 
-export type RuntimeToHostMessage = PageReady | PageSelectionChanged | PageModeChanged | PageIllegalSelectAttempt;
-export type HostToRuntimeMessage = HostSelect;
+// please always use these messages w/ `satisfies ...`; to have navigation from here w/ CTRL + click
+export type RuntimeToHostMessage = PageReady | PageSelectionChanged | PageModeChanged | PageIllegalSelectAttempt | PageLayoutStarted | PageLayoutEnded
+    | PageKeyDown;
+// idem; however CTRL + click won't work, being inter project w/ import via node_modules; but at least findable w/ a normal search
+export type HostToRuntimeMessage = HostSelect | HostSetLayout | HostMoveResizeWindow;
 
 /** Only the envelope (`protocol`); the sender is checked separately (`event.source`) */
 export function isEditorHostMessage(data: unknown): data is RuntimeToHostMessage | HostToRuntimeMessage {

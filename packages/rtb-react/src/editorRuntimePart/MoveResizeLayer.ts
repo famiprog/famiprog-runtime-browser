@@ -14,7 +14,15 @@ export interface LayoutBox {
 
 export interface LayoutChange {
     target: LayoutTarget;
+    /** At the start of the move / resize */
+    before: LayoutBox;
     box: LayoutBox;
+}
+
+/** `direction`: of the resize handle, e.g. `[-1, -1]` = top-left; `[0, 0]` for a move */
+export interface LayoutOperation {
+    kind: "move" | "resize";
+    direction: [number, number];
 }
 
 /**
@@ -33,6 +41,10 @@ export interface MoveResizeLayerProps {
     onSelectedChange: (selected: LayoutTarget[]) => void;
     /** px; move / resize snap to it */
     gridSize: number;
-    /** A move / resize ended */
-    onLayoutEnd: (changes: LayoutChange[]) => void;
+    /** A move / resize started: called at the 1st movement (not at the mouse down; e.g. a simple click => not called) */
+    onLayoutStart: () => void;
+    /** A move / resize ended; called iff `onLayoutStart()` was (=> maybe w/o change, e.g. a movement that snapped back) */
+    onLayoutEnd: (changes: LayoutChange[], operation: LayoutOperation) => void;
+    /** Incremented when the editor changed the boxes of the targets itself (their inline style) => the layer updates (e.g. its handles) */
+    layoutRevision: number;
 }

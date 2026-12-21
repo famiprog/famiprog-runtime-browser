@@ -1,9 +1,12 @@
 import { Children, cloneElement, Component, createRef, Fragment, isValidElement, memo, type ComponentClass, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { EditScreen } from "./editScreen.ts";
-import { EDITOR_HOST_PROTOCOL, isEditorHostMessage, type EditorMode, type HostToRuntimeMessage, type RuntimeToHostMessage } from "./runtimeToHostProtocol.ts";
+import {
+    EDITOR_HOST_PROTOCOL, isEditorHostMessage, type EditorMode, type HostToRuntimeMessage, type MoveResizeBox, type PageIllegalSelectAttempt,
+    type PageKeyDown, type PageLayoutEnded, type PageLayoutStarted, type PageModeChanged, type PageReady, type PageSelectionChanged, type RuntimeToHostMessage
+} from "./runtimeToHostProtocol.ts";
 import { MoveableSelectoLayer } from "./MoveableSelectoLayer.tsx";
-import type { LayoutChange, LayoutTarget, MoveResizeLayerProps } from "./MoveResizeLayer.ts";
+import type { LayoutChange, LayoutOperation, LayoutTarget, MoveResizeLayerProps } from "./MoveResizeLayer.ts";
 import { idsOf, illegalOf, targetsOf } from "./selectionIds.ts";
 
 /** On the container of the edited screen (or of its error). Present => the screen was loaded (or failed to) */
@@ -26,7 +29,12 @@ interface EditorRuntimePartState {
     /** The DOM element of the root of the screen; undefined if not (yet) rendered, or not editable */
     area?: HTMLElement;
     selected: LayoutTarget[];
+    /** Cf. `MoveResizeLayerProps.layoutRevision` */
+    layoutRevision: number;
 }
+
+/** Forwarded to the host while its move / resize window is open, cf. `PageKeyDown` */
+const FORWARDED_KEYS: ReadonlyArray<PageKeyDown["key"]> = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Enter", "Escape"];
 
 /**
  * Message + stack. Chrome: `stack` starts w/ the message. Firefox: `stack` w/o the message, and "" for a failed dynamic import
@@ -103,7 +111,7 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
     /** px. Shown in the background of the area; move / resize snap to it */
     gridSize = 10;
 
-    state: EditorRuntimePartState = { selected: [] };
+    state: EditorRuntimePartState = { selected: [], layoutRevision: 0 };
 
     protected screenContainerRef = createRef<HTMLDivElement>();
 
@@ -125,6 +133,11 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
     private reportedMode: EditorMode | undefined;
     private mounted = false;
 
+    /** Cf. `HostMoveResizeWindow` */
+    protected moveResizeWindowOpened = false;
+    /** In the viewport; for `PageLayoutEnded.mouse` */
+    private lastMouse = { x: 0, y: 0 };
+
     /**
      * The wrapper component of the screen: enriches the screen's output at each render of the screen (the output is new at each render).
      * Cached per screen: a new one = a new type => remount of the screen.
@@ -136,7 +149,10 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
         // cf. `runtimeToHostProtocol.ts`. W/o host (not in an iframe, e.g. opened directly in the browser) => nothing
         if (window.parent !== window) {
             window.addEventListener("message", this.onWindowMessage);
-            this.postToHost({ protocol: EDITOR_HOST_PROTOCOL, type: "ready" });
+            window.addEventListener("pointermove", this.onWindowPointer, { capture: true });
+            window.addEventListener("pointerup", this.onWindowPointer, { capture: true });
+            window.addEventListener("keydown", this.onWindowKeyDown);
+            this.postToHost({ protocol: EDITOR_HOST_PROTOCOL, type: "ready" } satisfies PageReady);
         }
         this.mounted = true;
         this.reportMode();
@@ -145,6 +161,9 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
     componentWillUnmount() {
         this.mounted = false;
         window.removeEventListener("message", this.onWindowMessage);
+        window.removeEventListener("pointermove", this.onWindowPointer, { capture: true });
+        window.removeEventListener("pointerup", this.onWindowPointer, { capture: true });
+        window.removeEventListener("keydown", this.onWindowKeyDown);
         this.listenArea(undefined);
     }
 
@@ -158,7 +177,7 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
     protected reportMode() {
         if (this.mounted && window.parent !== window && this.mode !== this.reportedMode) {
             this.reportedMode = this.mode;
-            this.postToHost({ protocol: EDITOR_HOST_PROTOCOL, type: "modeChanged", mode: this.mode });
+            this.postToHost({ protocol: EDITOR_HOST_PROTOCOL, type: "modeChanged", mode: this.mode } satisfies PageModeChanged);
         }
     }
 
@@ -176,7 +195,50 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
                 this.hostSelectedIds = message.ids;
                 this.setState({ selected: this.targetsOf(this.state.area, message.ids) });
                 break;
+            case "setLayout":
+                this.setLayout(message.boxes);
+                break;
+            case "moveResizeWindow":
+                this.moveResizeWindowOpened = message.opened;
+                break;
         }
+    }
+
+    private onWindowPointer = (event: PointerEvent) => {
+        this.lastMouse = { x: event.clientX, y: event.clientY };
+    };
+
+    /** Cf. `feature_MRW_move_resize_window`: the focus may stay in the page (e.g. after the drag) => the keys go to the host */
+    private onWindowKeyDown = (event: KeyboardEvent) => {
+        const key = event.key as PageKeyDown["key"];
+        if (!this.moveResizeWindowOpened || !FORWARDED_KEYS.includes(key) || event.altKey || event.ctrlKey || event.metaKey) {
+            return;
+        }
+        if (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable='true']")) {
+            return;
+        }
+        event.preventDefault();
+        this.postToHost({ protocol: EDITOR_HOST_PROTOCOL, type: "keyDown", key, shiftKey: event.shiftKey } satisfies PageKeyDown);
+    };
+
+    /** In the inline style, as the layer does during a move / resize. Not written anywhere: the host does it (on `Accept`) */
+    protected setLayout(boxes: { id: string, box: MoveResizeBox }[]) {
+        const area = this.state.area;
+        if (!area) {
+            return;
+        }
+        for (const { id, box } of boxes) {
+            for (const target of this.targetsOf(area, [id])) {
+                Object.assign(target.style, {
+                    position: "absolute",
+                    left: box.left + "px",
+                    top: box.top + "px",
+                    width: box.width + "px",
+                    height: box.height + "px",
+                });
+            }
+        }
+        this.setState(state => ({ layoutRevision: state.layoutRevision + 1 }));
     }
 
     /** The id of a target (cf. `targets`); `undefined`: none, i.e. not linked to the host */
@@ -209,7 +271,7 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
         const ids = idsOf(selected, target => this.idOf(target));
         if (window.parent !== window && !sameIds(ids, this.hostSelectedIds)) {
             this.hostSelectedIds = ids;
-            this.postToHost({ protocol: EDITOR_HOST_PROTOCOL, type: "selectionChanged", ids });
+            this.postToHost({ protocol: EDITOR_HOST_PROTOCOL, type: "selectionChanged", ids } satisfies PageSelectionChanged);
         }
     }
 
@@ -264,7 +326,7 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
         }
         event.stopPropagation();
         if (window.parent !== window) {
-            this.postToHost({ protocol: EDITOR_HOST_PROTOCOL, type: "illegalSelectAttempt", element });
+            this.postToHost({ protocol: EDITOR_HOST_PROTOCOL, type: "illegalSelectAttempt", element } satisfies PageIllegalSelectAttempt);
         }
     };
 
@@ -366,13 +428,41 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
             selected: this.state.selected,
             onSelectedChange: selected => this.onSelectedChange(selected),
             gridSize: this.gridSize,
-            onLayoutEnd: changes => this.onLayoutEnd(changes),
+            onLayoutStart: () => this.onLayoutStart(),
+            onLayoutEnd: (changes, operation) => this.onLayoutEnd(changes, operation),
+            layoutRevision: this.state.layoutRevision,
         };
         const Layer = (this.constructor as typeof EditorRuntimePart).moveResizeLayer;
         return <Layer {...props} />;
     }
 
-    /** A move / resize ended. Later: communicate it to the host */
-    protected onLayoutEnd(_changes: LayoutChange[]) {
+    /** A move / resize started => the host hides its window (if open), cf. `feature_MRW_move_resize_window` */
+    protected onLayoutStart() {
+        if (window.parent !== window) {
+            this.postToHost({ protocol: EDITOR_HOST_PROTOCOL, type: "layoutStarted" } satisfies PageLayoutStarted);
+        }
+    }
+
+    /** A move / resize ended => the host shows its window, cf. `feature_MRW_move_resize_window` */
+    protected onLayoutEnd(changes: LayoutChange[], operation: LayoutOperation) {
+        if (window.parent === window) {
+            return;
+        }
+        const items = changes.flatMap(c => {
+            const id = this.idOf(c.target);
+            return id === undefined ? [] : [{ id, before: c.before, after: c.box }];
+        });
+        if (items.length === 0) {
+            return;
+        }
+        const rects = changes.map(c => c.target.getBoundingClientRect());
+        this.postToHost({
+            protocol: EDITOR_HOST_PROTOCOL, type: "layoutEnded", operation, items,
+            selectionRect: {
+                left: Math.min(...rects.map(r => r.left)), top: Math.min(...rects.map(r => r.top)),
+                right: Math.max(...rects.map(r => r.right)), bottom: Math.max(...rects.map(r => r.bottom)),
+            },
+            mouse: this.lastMouse,
+        } satisfies PageLayoutEnded);
     }
 }

@@ -2,7 +2,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { ERP_EditorRuntimePartTad } from "../src/featurebookTs/ERP_EditorRuntimePartTad.ts";
 import { AREA_CLASS, SCREEN_CLASS, TARGET_CLASS } from "../src/editorRuntimePart/EditorRuntimePart.tsx";
-import { EDITOR_HOST_PROTOCOL, type HostToRuntimeMessage, type RuntimeToHostMessage } from "../src/editorRuntimePart/runtimeToHostProtocol.ts";
+import { EDITOR_HOST_PROTOCOL, type HostToRuntimeMessage, type PageLayoutEnded, type RuntimeToHostMessage } from "../src/editorRuntimePart/runtimeToHostProtocol.ts";
 
 export let test_feature_LC_demo_links: any;
 export let test_feature_MRH_moveable: any;
@@ -11,6 +11,8 @@ export let test_feature_ERR_missing_comp: any;
 export let test_feature_ERR_render_error: any;
 export let test_feature_M_host_selection: any;
 export let test_feature_MODE: any;
+export let test_feature_MRW_protocol: any;
+export let test_feature_MRW_absolute_wo_size: any;
 
 const APP = "/packages/sample-app-react/index.html";
 /** The 1st load: the SW installs, maybe downloads */
@@ -254,5 +256,104 @@ test.describe("ERP_EditorRuntimePart", () => {
         // a mode would come right after `ready` (a microtask)
         await page.waitForTimeout(500);
         expect(await host.received()).toEqual([ready]);
+    });
+
+    /**
+     * ## GWT
+     *
+     * * GIVEN `Screen2A` in a host page; `Button1` selected
+     * * WHEN a click on it (no movement)
+     * * THEN nothing reported (=> no window)
+     * * WHEN it's dragged
+     * * THEN `layoutStarted` (=> the host hides the window, if open), then `layoutEnded`: a move, before / after
+     * * WHEN the host sends `setLayout`
+     * * THEN the element has that box
+     * * WHEN the host says the window is open; a key in the page
+     * * THEN forwarded (`keyDown`); after the window closed: not
+     */
+    test_feature_MRW_protocol = test("feature_MRW_move_resize_window: the protocol", async ({ page }) => {
+        new ERP_EditorRuntimePartTad().feature_MRW_move_resize_window();
+        const { frame, received, sendToRuntime } = await openInHost(page, "?editScreenFile=src/screens/Screen2.tsx&editScreenComp=default");
+        const layoutMessages = async () => (await received()).filter(m => m.type === "layoutStarted" || m.type === "layoutEnded");
+        const button1 = frame.locator(`.${TARGET_CLASS}`).filter({ hasText: "Button1" });
+
+        // GIVEN
+        await focusFrame(page);
+        await button1.click();
+        await expect(frame.locator(".moveable-control.moveable-direction")).toHaveCount(8);
+
+        // WHEN
+        await button1.click({ force: true });
+        // THEN
+        await page.waitForTimeout(300);
+        expect(await layoutMessages()).toEqual([]);
+
+        // WHEN
+        const box = (await button1.boundingBox())!;
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(box.x + box.width / 2 + 47, box.y + box.height / 2 + 63, { steps: 10 });
+        await page.mouse.up();
+        // THEN
+        await expect.poll(async () => (await layoutMessages()).map(m => m.type)).toEqual(["layoutStarted", "layoutEnded"]);
+        const ended = (await layoutMessages())[1] as PageLayoutEnded;
+        expect(ended.operation).toEqual({ kind: "move", direction: [0, 0] });
+        expect(ended.items.map(i => i.id)).toEqual(["Button1"]);
+        const { before, after } = ended.items[0];
+        expect(after.left - before.left).toBeGreaterThan(30);
+        expect(after.top - before.top).toBeGreaterThan(40);
+        expect([after.width, after.height]).toEqual([before.width, before.height]);
+
+        // WHEN
+        await sendToRuntime({ protocol: EDITOR_HOST_PROTOCOL, type: "setLayout", boxes: [{ id: "Button1", box: { left: 11, top: 22, width: 133, height: 44 } }] });
+        // THEN
+        await expect.poll(() => button1.evaluate(e => [e.style.left, e.style.top, e.style.width, e.style.height])).toEqual(["11px", "22px", "133px", "44px"]);
+
+        // WHEN
+        await sendToRuntime({ protocol: EDITOR_HOST_PROTOCOL, type: "moveResizeWindow", opened: true });
+        await page.keyboard.press("Shift+ArrowLeft");
+        // THEN
+        await expect.poll(async () => (await received()).filter(m => m.type === "keyDown"))
+            .toEqual([{ protocol: EDITOR_HOST_PROTOCOL, type: "keyDown", key: "ArrowLeft", shiftKey: true }]);
+
+        // WHEN
+        await sendToRuntime({ protocol: EDITOR_HOST_PROTOCOL, type: "moveResizeWindow", opened: false });
+        await page.waitForTimeout(100);
+        await page.keyboard.press("Enter");
+        // THEN
+        await page.waitForTimeout(300);
+        expect((await received()).filter(m => m.type === "keyDown")).toHaveLength(1);
+    });
+
+    /**
+     * ## GWT
+     *
+     * * GIVEN `Button1`: absolute, w/ only `left` / `top` (e.g. written by an `Accept` after a move; the screen reloaded)
+     * * WHEN it's dragged
+     * * THEN `layoutEnded`: its size before = after = its real size (a bug: w/o inline `width` / `height` => `NaN` => written as 0)
+     */
+    test_feature_MRW_absolute_wo_size = test("feature_MRW_move_resize_window: absolute w/o width / height", async ({ page }) => {
+        new ERP_EditorRuntimePartTad().feature_MRW_move_resize_window();
+        const { frame, received } = await openInHost(page, "?editScreenFile=src/screens/Screen2.tsx&editScreenComp=default");
+        const button1 = frame.locator(`.${TARGET_CLASS}`).filter({ hasText: "Button1" });
+        const size = await button1.evaluate(e => {
+            Object.assign((e as HTMLElement).style, { position: "absolute", left: "200px", top: "150px", width: "", height: "" });
+            const r = e.getBoundingClientRect();
+            return { width: Math.round(r.width), height: Math.round(r.height) };
+        });
+        await focusFrame(page);
+        await button1.click();
+
+        // WHEN
+        const box = (await button1.boundingBox())!;
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(box.x + box.width / 2 + 47, box.y + box.height / 2 + 63, { steps: 10 });
+        await page.mouse.up();
+        // THEN
+        await expect.poll(async () => (await received()).filter(m => m.type === "layoutEnded")).toHaveLength(1);
+        const { before, after } = ((await received()).find(m => m.type === "layoutEnded") as PageLayoutEnded).items[0];
+        expect(before).toEqual({ left: 200, top: 150, ...size });
+        expect({ width: after.width, height: after.height }).toEqual(size);
     });
 });
