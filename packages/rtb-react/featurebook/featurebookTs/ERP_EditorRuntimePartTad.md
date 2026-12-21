@@ -63,7 +63,8 @@ source / the Outline (selection, both directions). Same id on several elements: 
 
 Communication w/ the host (e.g. the VS Code webview that contains the page in an iframe): `postMessage`, both directions, w/ the ids:
 the host sets the selection; the editor reports its selection changes. Other origin => check where messages come from.
-The types: `hostProtocol.ts`, that a host imports alone: `@famiprog/rtb-react/hostProtocol`. When loaded, the page says `ready` =>
+The types: `runtimeToHostProtocol.ts`, that a host imports alone: `@famiprog/rtb-react/runtimeToHostProtocol`. Not via `@famiprog/rtb-react`:
+that one brings the whole lib (React, moveable, `.tsx`) => the host would type-check and bundle it. This file has no imports. When loaded, the page says `ready` =>
 the host answers w/ `select` (its current selection).
 </td></tr>
 </table>

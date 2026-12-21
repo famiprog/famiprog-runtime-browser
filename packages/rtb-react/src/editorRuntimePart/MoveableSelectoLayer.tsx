@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import Moveable, { type OnDrag, type OnResize } from "react-moveable";
 import Selecto from "react-selecto";
 import type { LayoutBox, LayoutChange, LayoutTarget, MoveResizeLayerProps } from "./MoveResizeLayer.ts";
@@ -64,6 +64,11 @@ export function MoveableSelectoLayer({ area, selectableTargets, selected, onSele
     // The area itself as snap container => snaps relative to its border box => e.g. 1px off w/ a 1px border
     const gridOriginRef = useRef<HTMLDivElement>(null);
     const directions = { left: true, top: true, right: true, bottom: true, center: true, middle: true };
+    // `selected` is controlled: it also changes w/o Selecto (e.g. by the host, or same id => all). Selecto keeps its own list (e.g. for
+    // shift + click) => kept in sync
+    useEffect(() => {
+        selectoRef.current?.setSelectedTargets(selected);
+    }, [selected]);
 
     return <>
         <div ref={gridOriginRef} style={{ position: "absolute", inset: 0, pointerEvents: "none" }} />

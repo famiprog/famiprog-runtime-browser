@@ -1,0 +1,37 @@
+// The protocol between the page (`EditorRuntimePart`, in the app) and its host (e.g. the UI editor of the VS Code extension, which shows the
+// page in an iframe). Cf. `ERP_EditorRuntimePartTad.feature_M_main`. Via `postMessage`, both directions.
+// No imports => a host can import this file alone (`@famiprog/rtb-react/runtimeToHostProtocol`), w/o React & co.
+
+/** In every message => the messages of others (e.g. Live Server, browser extensions) are ignored */
+export const EDITOR_HOST_PROTOCOL = "famiprog.editorHost";
+
+interface EditorHostMessageBase {
+    protocol: typeof EDITOR_HOST_PROTOCOL;
+}
+
+/** Page -> host: the page is loaded (also after each reload) => the host answers w/ `HostSelect`, the current selection */
+export interface PageReady extends EditorHostMessageBase {
+    type: "ready";
+}
+
+/** Page -> host: the user changed the selection in the page */
+export interface PageSelectionChanged extends EditorHostMessageBase {
+    type: "selectionChanged";
+    /** The ids (`data-compName`) of the selected elements */
+    ids: string[];
+}
+
+/** Host -> page: select these elements (and only them) */
+export interface HostSelect extends EditorHostMessageBase {
+    type: "select";
+    /** The ids (`data-compName`); an id w/ several elements => all of them */
+    ids: string[];
+}
+
+export type RuntimeToHostMessage = PageReady | PageSelectionChanged;
+export type HostToRuntimeMessage = HostSelect;
+
+/** Only the envelope (`protocol`); the sender is checked separately (`event.source`) */
+export function isEditorHostMessage(data: unknown): data is RuntimeToHostMessage | HostToRuntimeMessage {
+    return typeof data === "object" && data !== null && (data as EditorHostMessageBase).protocol === EDITOR_HOST_PROTOCOL;
+}

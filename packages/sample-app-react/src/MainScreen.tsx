@@ -8,6 +8,7 @@ const EDIT_LINKS: [link: string, description: string][] = [
     ["?editScreenFile=src/screens/Screen2.tsx&editScreenComp=Screen2B", "a function; the file has several components"],
     ["?editScreenFile=src/screens/Screen2.tsx&editScreenComp=default",
         "a class. N.B. `export default class Screen2A` => its export is named \"default\", not \"Screen2A\""],
+    ["?editScreenFile=src/screens/ScreenIds.tsx&editScreenComp=ScreenIds", "ids (`data-compName`), linking the elements to the host (e.g. the VS Code extension)"],
 ];
 
 export function MainScreen() {
