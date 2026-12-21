@@ -2,7 +2,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { ERP_EditorRuntimePartTad } from "../src/featurebookTs/ERP_EditorRuntimePartTad.ts";
 import { AREA_CLASS, SCREEN_CLASS, TARGET_CLASS } from "../src/editorRuntimePart/EditorRuntimePart.tsx";
-import { EDITOR_HOST_PROTOCOL, type HostToRuntimeMessage, type PageLayoutEnded, type RuntimeToHostMessage } from "../src/editorRuntimePart/runtimeToHostProtocol.ts";
+import { EDITOR_HOST_PROTOCOL, type HostToRuntimeMessage, type RuntimeLayoutEnded, type RuntimeToHostMessage } from "../src/editorRuntimePart/runtimeToHostProtocol.ts";
 
 export let test_feature_LC_demo_links: any;
 export let test_feature_MRH_moveable: any;
@@ -296,7 +296,7 @@ test.describe("ERP_EditorRuntimePart", () => {
         await page.mouse.up();
         // THEN
         await expect.poll(async () => (await layoutMessages()).map(m => m.type)).toEqual(["layoutStarted", "layoutEnded"]);
-        const ended = (await layoutMessages())[1] as PageLayoutEnded;
+        const ended = (await layoutMessages())[1] as RuntimeLayoutEnded;
         expect(ended.operation).toEqual({ kind: "move", direction: [0, 0] });
         expect(ended.items.map(i => i.id)).toEqual(["Button1"]);
         const { before, after } = ended.items[0];
@@ -352,7 +352,7 @@ test.describe("ERP_EditorRuntimePart", () => {
         await page.mouse.up();
         // THEN
         await expect.poll(async () => (await received()).filter(m => m.type === "layoutEnded")).toHaveLength(1);
-        const { before, after } = ((await received()).find(m => m.type === "layoutEnded") as PageLayoutEnded).items[0];
+        const { before, after } = ((await received()).find(m => m.type === "layoutEnded") as RuntimeLayoutEnded).items[0];
         expect(before).toEqual({ left: 200, top: 150, ...size });
         expect({ width: after.width, height: after.height }).toEqual(size);
     });

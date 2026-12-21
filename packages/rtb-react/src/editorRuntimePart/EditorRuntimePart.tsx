@@ -2,8 +2,8 @@ import { Children, cloneElement, Component, createRef, Fragment, isValidElement,
 import { createPortal } from "react-dom";
 import type { EditScreen } from "./editScreen.ts";
 import {
-    EDITOR_HOST_PROTOCOL, isEditorHostMessage, type EditorMode, type HostToRuntimeMessage, type MoveResizeBox, type PageIllegalSelectAttempt,
-    type PageKeyDown, type PageLayoutEnded, type PageLayoutStarted, type PageModeChanged, type PageReady, type PageSelectionChanged, type RuntimeToHostMessage
+    EDITOR_HOST_PROTOCOL, isEditorHostMessage, type EditorMode, type HostToRuntimeMessage, type MoveResizeBox, type RuntimeIllegalSelectAttempt,
+    type RuntimeKeyDown, type RuntimeLayoutEnded, type RuntimeLayoutStarted, type RuntimeModeChanged, type RuntimeReady, type RuntimeSelectionChanged, type RuntimeToHostMessage
 } from "./runtimeToHostProtocol.ts";
 import { MoveableSelectoLayer } from "./MoveableSelectoLayer.tsx";
 import type { LayoutChange, LayoutOperation, LayoutTarget, MoveResizeLayerProps } from "./MoveResizeLayer.ts";
@@ -33,8 +33,8 @@ interface EditorRuntimePartState {
     layoutRevision: number;
 }
 
-/** Forwarded to the host while its move / resize window is open, cf. `PageKeyDown` */
-const FORWARDED_KEYS: ReadonlyArray<PageKeyDown["key"]> = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Enter", "Escape"];
+/** Forwarded to the host while its move / resize window is open, cf. `RuntimeKeyDown` */
+const FORWARDED_KEYS: ReadonlyArray<RuntimeKeyDown["key"]> = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Enter", "Escape"];
 
 /**
  * Message + stack. Chrome: `stack` starts w/ the message. Firefox: `stack` w/o the message, and "" for a failed dynamic import
@@ -135,7 +135,7 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
 
     /** Cf. `HostMoveResizeWindow` */
     protected moveResizeWindowOpened = false;
-    /** In the viewport; for `PageLayoutEnded.mouse` */
+    /** In the viewport; for `RuntimeLayoutEnded.mouse` */
     private lastMouse = { x: 0, y: 0 };
 
     /**
@@ -152,7 +152,7 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
             window.addEventListener("pointermove", this.onWindowPointer, { capture: true });
             window.addEventListener("pointerup", this.onWindowPointer, { capture: true });
             window.addEventListener("keydown", this.onWindowKeyDown);
-            this.postToHost({ protocol: EDITOR_HOST_PROTOCOL, type: "ready" } satisfies PageReady);
+            this.postToHost({ protocol: EDITOR_HOST_PROTOCOL, type: "ready" } satisfies RuntimeReady);
         }
         this.mounted = true;
         this.reportMode();
@@ -177,7 +177,7 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
     protected reportMode() {
         if (this.mounted && window.parent !== window && this.mode !== this.reportedMode) {
             this.reportedMode = this.mode;
-            this.postToHost({ protocol: EDITOR_HOST_PROTOCOL, type: "modeChanged", mode: this.mode } satisfies PageModeChanged);
+            this.postToHost({ protocol: EDITOR_HOST_PROTOCOL, type: "modeChanged", mode: this.mode } satisfies RuntimeModeChanged);
         }
     }
 
@@ -210,7 +210,7 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
 
     /** Cf. `feature_MRW_move_resize_window`: the focus may stay in the page (e.g. after the drag) => the keys go to the host */
     private onWindowKeyDown = (event: KeyboardEvent) => {
-        const key = event.key as PageKeyDown["key"];
+        const key = event.key as RuntimeKeyDown["key"];
         if (!this.moveResizeWindowOpened || !FORWARDED_KEYS.includes(key) || event.altKey || event.ctrlKey || event.metaKey) {
             return;
         }
@@ -218,7 +218,7 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
             return;
         }
         event.preventDefault();
-        this.postToHost({ protocol: EDITOR_HOST_PROTOCOL, type: "keyDown", key, shiftKey: event.shiftKey } satisfies PageKeyDown);
+        this.postToHost({ protocol: EDITOR_HOST_PROTOCOL, type: "keyDown", key, shiftKey: event.shiftKey } satisfies RuntimeKeyDown);
     };
 
     /** In the inline style, as the layer does during a move / resize. Not written anywhere: the host does it (on `Accept`) */
@@ -271,7 +271,7 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
         const ids = idsOf(selected, target => this.idOf(target));
         if (window.parent !== window && !sameIds(ids, this.hostSelectedIds)) {
             this.hostSelectedIds = ids;
-            this.postToHost({ protocol: EDITOR_HOST_PROTOCOL, type: "selectionChanged", ids } satisfies PageSelectionChanged);
+            this.postToHost({ protocol: EDITOR_HOST_PROTOCOL, type: "selectionChanged", ids } satisfies RuntimeSelectionChanged);
         }
     }
 
@@ -326,7 +326,7 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
         }
         event.stopPropagation();
         if (window.parent !== window) {
-            this.postToHost({ protocol: EDITOR_HOST_PROTOCOL, type: "illegalSelectAttempt", element } satisfies PageIllegalSelectAttempt);
+            this.postToHost({ protocol: EDITOR_HOST_PROTOCOL, type: "illegalSelectAttempt", element } satisfies RuntimeIllegalSelectAttempt);
         }
     };
 
@@ -439,7 +439,7 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
     /** A move / resize started => the host hides its window (if open), cf. `feature_MRW_move_resize_window` */
     protected onLayoutStart() {
         if (window.parent !== window) {
-            this.postToHost({ protocol: EDITOR_HOST_PROTOCOL, type: "layoutStarted" } satisfies PageLayoutStarted);
+            this.postToHost({ protocol: EDITOR_HOST_PROTOCOL, type: "layoutStarted" } satisfies RuntimeLayoutStarted);
         }
     }
 
@@ -463,6 +463,6 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
                 right: Math.max(...rects.map(r => r.right)), bottom: Math.max(...rects.map(r => r.bottom)),
             },
             mouse: this.lastMouse,
-        } satisfies PageLayoutEnded);
+        } satisfies RuntimeLayoutEnded);
     }
 }

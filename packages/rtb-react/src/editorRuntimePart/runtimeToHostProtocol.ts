@@ -9,13 +9,13 @@ interface EditorHostMessageBase {
     protocol: typeof EDITOR_HOST_PROTOCOL;
 }
 
-/** Page -> host: the page is loaded (also after each reload) => the host answers w/ `HostSelect`, the current selection */
-export interface PageReady extends EditorHostMessageBase {
+/** Runtime -> host: the page is loaded (also after each reload) => the host answers w/ `HostSelect`, the current selection */
+export interface RuntimeReady extends EditorHostMessageBase {
     type: "ready";
 }
 
-/** Page -> host: the user changed the selection in the page */
-export interface PageSelectionChanged extends EditorHostMessageBase {
+/** Runtime -> host: the user changed the selection in the page */
+export interface RuntimeSelectionChanged extends EditorHostMessageBase {
     type: "selectionChanged";
     /** The ids (`data-compName`) of the selected elements */
     ids: string[];
@@ -25,10 +25,10 @@ export interface PageSelectionChanged extends EditorHostMessageBase {
 export type EditorMode = "preview" | "radEditor";
 
 /**
- * Page -> host: the mode of the screen; after `ready`, then at each change (e.g. the screen's code edited). `undefined`: unknown (e.g. an
+ * Runtime -> host: the mode of the screen; after `ready`, then at each change (e.g. the screen's code edited). `undefined`: unknown (e.g. an
  * error, cf. `feature_ERR_errors_displayed`)
  */
-export interface PageModeChanged extends EditorHostMessageBase {
+export interface RuntimeModeChanged extends EditorHostMessageBase {
     type: "modeChanged";
     mode: EditorMode | undefined;
 }
@@ -44,8 +44,8 @@ export interface IllegalElement {
     count?: number;
 }
 
-/** Page -> host: the user clicked an illegal element (=> not selected) => the host tells why (a modal) */
-export interface PageIllegalSelectAttempt extends EditorHostMessageBase {
+/** Runtime -> host: the user clicked an illegal element (=> not selected) => the host tells why (a modal) */
+export interface RuntimeIllegalSelectAttempt extends EditorHostMessageBase {
     type: "illegalSelectAttempt";
     element: IllegalElement;
 }
@@ -75,13 +75,13 @@ export interface MoveResizeOperation {
     direction: [number, number];
 }
 
-/** Page -> host: a move / resize (by the mouse) started (the 1st movement; not at the mouse down) => the host hides the window */
-export interface PageLayoutStarted extends EditorHostMessageBase {
+/** Runtime -> host: a move / resize (by the mouse) started (the 1st movement; not at the mouse down) => the host hides the window */
+export interface RuntimeLayoutStarted extends EditorHostMessageBase {
     type: "layoutStarted";
 }
 
-/** Page -> host: a move / resize (by the mouse) ended => the host shows the window */
-export interface PageLayoutEnded extends EditorHostMessageBase {
+/** Runtime -> host: a move / resize (by the mouse) ended => the host shows the window */
+export interface RuntimeLayoutEnded extends EditorHostMessageBase {
     type: "layoutEnded";
     operation: MoveResizeOperation;
     items: { id: string, before: MoveResizeBox, after: MoveResizeBox }[];
@@ -91,26 +91,26 @@ export interface PageLayoutEnded extends EditorHostMessageBase {
     mouse: { x: number, y: number };
 }
 
-/** Page -> host: a key while the window is open (cf. `HostMoveResizeWindow`), the focus being in the page (and not in an input) */
-export interface PageKeyDown extends EditorHostMessageBase {
+/** Runtime -> host: a key while the window is open (cf. `HostMoveResizeWindow`), the focus being in the page (and not in an input) */
+export interface RuntimeKeyDown extends EditorHostMessageBase {
     type: "keyDown";
     key: "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown" | "Enter" | "Escape";
     shiftKey: boolean;
 }
 
-/** Host -> page: set the boxes (fine tuning, `Reject`). Shown at once; not written anywhere by the page */
+/** Host -> runtime: set the boxes (fine tuning, `Reject`). Shown at once; not written anywhere by the page */
 export interface HostSetLayout extends EditorHostMessageBase {
     type: "setLayout";
     boxes: { id: string, box: MoveResizeBox }[];
 }
 
-/** Host -> page: the window opened / closed => the page forwards the keys (`PageKeyDown`), or not */
+/** Host -> runtime: the window opened / closed => the page forwards the keys (`RuntimeKeyDown`), or not */
 export interface HostMoveResizeWindow extends EditorHostMessageBase {
     type: "moveResizeWindow";
     opened: boolean;
 }
 
-/** Host -> page: select these elements (and only them) */
+/** Host -> runtime: select these elements (and only them) */
 export interface HostSelect extends EditorHostMessageBase {
     type: "select";
     /** The ids (`data-compName`); the illegal elements are skipped (e.g. a duplicate id) */
@@ -118,8 +118,8 @@ export interface HostSelect extends EditorHostMessageBase {
 }
 
 // please always use these messages w/ `satisfies ...`; to have navigation from here w/ CTRL + click
-export type RuntimeToHostMessage = PageReady | PageSelectionChanged | PageModeChanged | PageIllegalSelectAttempt | PageLayoutStarted | PageLayoutEnded
-    | PageKeyDown;
+export type RuntimeToHostMessage = RuntimeReady | RuntimeSelectionChanged | RuntimeModeChanged | RuntimeIllegalSelectAttempt | RuntimeLayoutStarted | RuntimeLayoutEnded
+    | RuntimeKeyDown;
 // idem; however CTRL + click won't work, being inter project w/ import via node_modules; but at least findable w/ a normal search
 export type HostToRuntimeMessage = HostSelect | HostSetLayout | HostMoveResizeWindow;
 
