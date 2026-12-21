@@ -1,6 +1,7 @@
 // E2E on `packages/sample-app-react`
 import { expect, test } from "@playwright/test";
 import { RTB_RuntimeBrowserReactTad } from "../src/featurebookTs/RTB_RuntimeBrowserReactTad.ts";
+import { SCREEN_CLASS } from "../src/editorRuntimePart/EditorRuntimePart.tsx";
 
 export let test_feature_BOOT: any;
 
@@ -30,7 +31,7 @@ test.describe("RTB_RuntimeBrowserReact", () => {
         await page.goto(APP);
         // THEN1
         await expect(page.getByText("Editor mode links:")).toBeVisible({ timeout: BOOT_TIMEOUT });
-        await expect(page.getByText(/^Editing component/)).toHaveCount(0);
+        await expect(page.locator(`.${SCREEN_CLASS}`)).toHaveCount(0);
         // => THEN3 is meaningful: the request of Main.tsx is seen
         expect(requests).toContain("/packages/sample-app-react/src/Main.tsx");
 
@@ -38,7 +39,7 @@ test.describe("RTB_RuntimeBrowserReact", () => {
         requests.length = 0;
         await page.goto(APP + "?editScreenFile=src/screens/Screen1.tsx&editScreenComp=Screen1");
         // THEN2
-        await expect(page.getByText("Editing component Screen1 from src/screens/Screen1.tsx")).toBeVisible({ timeout: BOOT_TIMEOUT });
+        await expect(page.locator(`.${SCREEN_CLASS}`).getByText("Remember me")).toBeVisible({ timeout: BOOT_TIMEOUT });
         // THEN3
         await expect(page.getByText("Editor mode links:")).toHaveCount(0);
         expect(requests).toContain("/packages/sample-app-react/src/screens/Screen1.tsx");

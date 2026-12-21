@@ -1,12 +1,13 @@
 // The link between the selected targets and the ids (`data-compName`) known by the host. Cf. `ERP_EditorRuntimePartTad.feature_M_main`.
 // No React, no DOM API besides `===` => testable alone.
+import type { IllegalElement } from "./runtimeToHostProtocol.ts";
 
 /** The ids of `targets` (w/o duplicates, in the order of `targets`); the targets w/o id are skipped (the host can't link them) */
 export function idsOf<T>(targets: readonly T[], idOf: (target: T) => string | undefined): string[] {
     return [...new Set(targets.map(idOf).filter((id): id is string => id !== undefined))];
 }
 
-/** The targets having one of `ids`; an id on several targets => all of them */
+/** The targets having one of `ids` */
 export function targetsOf<T>(all: readonly T[], ids: readonly string[], idOf: (target: T) => string | undefined): T[] {
     const wanted = new Set(ids);
     return all.filter(target => {
@@ -16,13 +17,17 @@ export function targetsOf<T>(all: readonly T[], ids: readonly string[], idOf: (t
 }
 
 /**
- * The user changed the selection from `previous` to `next` => the selection to keep: same id on several targets => selecting one selects
- * all; deselecting one (e.g. shift + click) deselects all. The targets w/o id: as in `next`.
+ * Why `elements[index]` is illegal (cf. `ERP_EditorRuntimePartTad.feature_MRH_move_resize_handles`), or `undefined` if legal (or not an
+ * element, e.g. a text child => a hole in `elements`).
  */
-export function withSameIds<T>(all: readonly T[], previous: readonly T[], next: readonly T[], idOf: (target: T) => string | undefined): T[] {
-    const removedIds = new Set(idsOf(previous.filter(target => !next.includes(target)), idOf));
-    const keptIds = idsOf(next, idOf).filter(id => !removedIds.has(id));
-    const linked = targetsOf(all, keptIds, idOf);
-    // in the order of `all`, as the user sees them
-    return all.filter(target => linked.includes(target) || (idOf(target) === undefined && next.includes(target)));
+export function illegalOf(elements: ReadonlyArray<{ id: string | undefined, tag: string } | undefined>, index: number): IllegalElement | undefined {
+    const e = elements[index];
+    if (e === undefined) {
+        return undefined;
+    }
+    if (e.id === undefined) {
+        return { reason: "noName", tag: e.tag };
+    }
+    const count = elements.filter(other => other?.id === e.id).length;
+    return count > 1 ? { reason: "duplicateName", tag: e.tag, name: e.id, count } : undefined;
 }

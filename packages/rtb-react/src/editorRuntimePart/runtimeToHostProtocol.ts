@@ -21,14 +21,43 @@ export interface PageSelectionChanged extends EditorHostMessageBase {
     ids: string[];
 }
 
+/** Cf. `ERP_EditorRuntimePartTad.feature_MODE`. Decided by the screen's code (`feature_MRE_mode_RAD_editor`) */
+export type EditorMode = "preview" | "radEditor";
+
+/**
+ * Page -> host: the mode of the screen; after `ready`, then at each change (e.g. the screen's code edited). `undefined`: unknown (e.g. an
+ * error, cf. `feature_ERR_errors_displayed`)
+ */
+export interface PageModeChanged extends EditorHostMessageBase {
+    type: "modeChanged";
+    mode: EditorMode | undefined;
+}
+
+/** Cf. `ERP_EditorRuntimePartTad.feature_MRH_move_resize_handles`: an element that can't be selected (no name, or a duplicate name) */
+export interface IllegalElement {
+    reason: "noName" | "duplicateName";
+    /** E.g. `div`, `Button` */
+    tag: string;
+    /** `duplicateName`: the name */
+    name?: string;
+    /** `duplicateName`: how many elements have this name */
+    count?: number;
+}
+
+/** Page -> host: the user clicked an illegal element (=> not selected) => the host tells why (a modal) */
+export interface PageIllegalSelectAttempt extends EditorHostMessageBase {
+    type: "illegalSelectAttempt";
+    element: IllegalElement;
+}
+
 /** Host -> page: select these elements (and only them) */
 export interface HostSelect extends EditorHostMessageBase {
     type: "select";
-    /** The ids (`data-compName`); an id w/ several elements => all of them */
+    /** The ids (`data-compName`); the illegal elements are skipped (e.g. a duplicate id) */
     ids: string[];
 }
 
-export type RuntimeToHostMessage = PageReady | PageSelectionChanged;
+export type RuntimeToHostMessage = PageReady | PageSelectionChanged | PageModeChanged | PageIllegalSelectAttempt;
 export type HostToRuntimeMessage = HostSelect;
 
 /** Only the envelope (`protocol`); the sender is checked separately (`event.source`) */

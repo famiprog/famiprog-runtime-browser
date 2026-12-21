@@ -1,25 +1,56 @@
 // E2E on `packages/sample-app-react`
 import { expect, test, type Page } from "@playwright/test";
 import { ERP_EditorRuntimePartTad } from "../src/featurebookTs/ERP_EditorRuntimePartTad.ts";
-import { AREA_CLASS, TARGET_CLASS } from "../src/editorRuntimePart/EditorRuntimePart.tsx";
+import { AREA_CLASS, SCREEN_CLASS, TARGET_CLASS } from "../src/editorRuntimePart/EditorRuntimePart.tsx";
 import { EDITOR_HOST_PROTOCOL, type HostToRuntimeMessage, type RuntimeToHostMessage } from "../src/editorRuntimePart/runtimeToHostProtocol.ts";
 
 export let test_feature_LC_demo_links: any;
 export let test_feature_MRH_moveable: any;
+export let test_feature_MRH_illegal: any;
 export let test_feature_ERR_missing_comp: any;
 export let test_feature_ERR_render_error: any;
 export let test_feature_M_host_selection: any;
+export let test_feature_MODE: any;
 
 const APP = "/packages/sample-app-react/index.html";
 /** The 1st load: the SW installs, maybe downloads */
 const BOOT_TIMEOUT = 90_000;
 
-/** The screen was loaded and enriched: the header names the export; no error; at least one target */
+/** The screen was loaded (the page has no title, cf. `feature_M_main`): its container, w/ something in it; no error */
 async function expectScreenLoaded(page: Page) {
-    await expect(page.getByText(/^Editing component \S+ from /)).toBeVisible({ timeout: BOOT_TIMEOUT });
-    await expect(page.getByText("Editing component ? from")).toHaveCount(0);
+    await expect(page.locator(`.${SCREEN_CLASS} > *`).first()).toBeVisible({ timeout: BOOT_TIMEOUT });
     await expect(page.locator(`pre[style*="color: red"]`)).toHaveCount(0);
-    await expect(page.locator(`.${AREA_CLASS} > .${TARGET_CLASS}`).first()).toBeVisible();
+}
+
+/**
+ * A host page (served by the test; outside the scope of the app's SW) w/ the page of the app in an iframe, for `editScreenQuery`. Records
+ * the messages of the page (`received()`)
+ */
+async function openInHost(page: Page, editScreenQuery: string) {
+    await page.route("**/rtb-test-host.html", route => route.fulfill({
+        contentType: "text/html",
+        body: `<!DOCTYPE html><html><body>
+            <script>
+                window.received = [];
+                addEventListener("message", e => e.data?.protocol === "${EDITOR_HOST_PROTOCOL}" && window.received.push(e.data));
+            </script>
+            <iframe src="${APP}${editScreenQuery}" style="width: 900px; height: 500px"></iframe>
+        </body></html>`,
+    }));
+    await page.goto("/rtb-test-host.html");
+    const frame = page.frameLocator("iframe");
+    await expect(frame.locator(`.${SCREEN_CLASS} > *`).first()).toBeVisible({ timeout: BOOT_TIMEOUT });
+    return {
+        frame,
+        received: () => page.evaluate(() => (window as unknown as { received: RuntimeToHostMessage[] }).received),
+        sendToRuntime: (message: HostToRuntimeMessage) => page.evaluate(m => document.querySelector("iframe")!.contentWindow!.postMessage(m, "*"), message),
+    };
+}
+
+/** Selecto knows shift from the key events of the iframe's document => the focus there (a click outside the area), as for a user */
+async function focusFrame(page: Page) {
+    const iframeBox = (await page.locator("iframe").boundingBox())!;
+    await page.mouse.click(iframeBox.x + 800, iframeBox.y + 450);
 }
 
 test.describe("ERP_EditorRuntimePart", () => {
@@ -29,7 +60,7 @@ test.describe("ERP_EditorRuntimePart", () => {
      *
      * * GIVEN the main page of `sample-app-react`, w/ the editor mode links (`MainScreen`)
      * * WHEN each link is opened
-     * * THEN the screen is loaded => the header names the export, no error, the root element has targets
+     * * THEN the screen is loaded, no error
      */
     test_feature_LC_demo_links = test("feature_LC_load_component: all the demo links", async ({ page }) => {
         new ERP_EditorRuntimePartTad().feature_LC_load_component();
@@ -81,44 +112,27 @@ test.describe("ERP_EditorRuntimePart", () => {
     /**
      * ## GWT
      *
-     * * GIVEN a host page (served by the test; outside the scope of the app's SW) w/ `ScreenIds` in an iframe. Its ids: `Button1`,
-     *   `Button2` (twice), and an element w/o id
+     * * GIVEN a host page (served by the test; outside the scope of the app's SW) w/ `Screen2A` in an iframe. Its ids: `Button1`,
+     *   `Button2`; illegal: `Button3` (twice), and an element w/o id
      * * THEN the page says `ready`
      * * WHEN the host sends `select` `Button2`; then the user shift + clicks `Button1`
      * * THEN the page reports `Button1`, `Button2` (=> the host's selection was applied; not reported back by itself)
-     * * WHEN shift + click on `Button2 b` => both `Button2` are deselected => `Button1`
-     * * WHEN click on the element w/o id => nothing linked => `[]`
-     * * WHEN click on `Button2 a` => `Button2`
+     * * WHEN shift + click on `Button2`
+     * * THEN `Button1`
      */
     test_feature_M_host_selection = test("feature_M_main: selection w/ the host, by ids", async ({ page }) => {
         new ERP_EditorRuntimePartTad().feature_M_main();
-        await page.route("**/rtb-test-host.html", route => route.fulfill({
-            contentType: "text/html",
-            body: `<!DOCTYPE html><html><body>
-                <script>
-                    window.received = [];
-                    addEventListener("message", e => e.data?.protocol === "${EDITOR_HOST_PROTOCOL}" && window.received.push(e.data));
-                </script>
-                <iframe src="${APP}?editScreenFile=src/screens/ScreenIds.tsx&editScreenComp=ScreenIds" style="width: 900px; height: 500px"></iframe>
-            </body></html>`,
-        }));
-        await page.goto("/rtb-test-host.html");
-        const received = () => page.evaluate(() => (window as unknown as { received: RuntimeToHostMessage[] }).received);
+        const { frame, received, sendToRuntime } = await openInHost(page, "?editScreenFile=src/screens/Screen2.tsx&editScreenComp=default");
         const lastIds = async () => (await received()).filter(m => m.type === "selectionChanged").map(m => m.ids).at(-1);
-        const sendToRuntime = (message: HostToRuntimeMessage) => page.evaluate(m => document.querySelector("iframe")!.contentWindow!.postMessage(m, "*"), message);
-        const frame = page.frameLocator("iframe");
         const target = (text: string) => frame.locator(`.${TARGET_CLASS}`).filter({ hasText: text });
 
         // THEN
-        await expect(frame.getByText("Editing component ScreenIds from")).toBeVisible({ timeout: BOOT_TIMEOUT });
-        await expect.poll(received).toEqual([{ protocol: EDITOR_HOST_PROTOCOL, type: "ready" }]);
+        await expect.poll(async () => (await received()).filter(m => m.type === "ready")).toEqual([{ protocol: EDITOR_HOST_PROTOCOL, type: "ready" }]);
 
         // WHEN
         await sendToRuntime({ protocol: EDITOR_HOST_PROTOCOL, type: "select", ids: ["Button2"] });
-        // a group (the 2 `Button2`): Moveable shows its box + one per target
-        await expect(frame.locator(".moveable-control-box")).toHaveCount(3);
-        // Selecto knows shift from the key events of the iframe's document => the focus there (a click outside the area), as for a user
-        await frame.getByText("Editing component ScreenIds from").click();
+        await expect(frame.locator(".moveable-control.moveable-direction")).toHaveCount(8);
+        await focusFrame(page);
         await target("Button1").click({ modifiers: ["Shift"] });
         // THEN
         await expect.poll(lastIds).toEqual(["Button1", "Button2"]);
@@ -126,17 +140,57 @@ test.describe("ERP_EditorRuntimePart", () => {
 
         // WHEN
         // the group's area (Moveable) is over its targets, and gets the click, as for a user (it passes it to Selecto) => `force`
-        await target("Button2 b").click({ modifiers: ["Shift"], force: true });
+        await target("Button2").click({ modifiers: ["Shift"], force: true });
         // THEN
+        await expect.poll(lastIds).toEqual(["Button1"]);
+    });
+
+    /**
+     * ## GWT
+     *
+     * * GIVEN `Screen2A` in a host page; illegal: `Button3` (twice), `No id`
+     * * GIVEN `Button1` selected
+     * * WHEN click on `No id`; then shift + click on `Button3 a`
+     * * THEN each time the page reports the attempt (=> the host shows a modal); not selected: the selection stays `Button1`
+     * * WHEN the host sends `select` `Button3`
+     * * THEN nothing selected (no handles)
+     * * WHEN a marquee over `Button2`, `Button3 a`, `Button3 b`
+     * * THEN only `Button2`
+     */
+    test_feature_MRH_illegal = test("feature_MRH_move_resize_handles: illegal elements", async ({ page }) => {
+        new ERP_EditorRuntimePartTad().feature_MRH_move_resize_handles();
+        const { frame, received, sendToRuntime } = await openInHost(page, "?editScreenFile=src/screens/Screen2.tsx&editScreenComp=default");
+        const ofType = async <T extends RuntimeToHostMessage["type"]>(type: T) =>
+            (await received()).filter((m): m is Extract<RuntimeToHostMessage, { type: T }> => m.type === type);
+        const lastIds = async () => (await ofType("selectionChanged")).map(m => m.ids).at(-1);
+        const target = (text: string) => frame.locator(`.${TARGET_CLASS}`).filter({ hasText: text });
+        const button3 = { reason: "duplicateName", tag: "Button", name: "Button3", count: 2 } as const;
+        const noId = { reason: "noName", tag: "div" } as const;
+
+        // GIVEN
+        await focusFrame(page);
+        await target("Button1").click();
         await expect.poll(lastIds).toEqual(["Button1"]);
 
         // WHEN
         await target("No id").click();
+        await target("Button3 a").click({ modifiers: ["Shift"] });
         // THEN
-        await expect.poll(lastIds).toEqual([]);
+        await expect.poll(async () => (await ofType("illegalSelectAttempt")).map(m => m.element)).toEqual([noId, button3]);
+        expect((await ofType("selectionChanged")).map(m => m.ids)).toEqual([["Button1"]]);
+        await expect(frame.locator(".moveable-control.moveable-direction")).toHaveCount(8);
 
         // WHEN
-        await target("Button2 a").click();
+        await sendToRuntime({ protocol: EDITOR_HOST_PROTOCOL, type: "select", ids: ["Button3"] });
+        // THEN
+        await expect(frame.locator(".moveable-control.moveable-direction:visible")).toHaveCount(0);
+
+        // WHEN
+        const area = (await frame.locator(`.${AREA_CLASS}`).boundingBox())!;
+        await page.mouse.move(area.x + 150, area.y + 90);
+        await page.mouse.down();
+        await page.mouse.move(area.x + 590, area.y + 10, { steps: 10 });
+        await page.mouse.up();
         // THEN
         await expect.poll(lastIds).toEqual(["Button2"]);
     });
@@ -158,12 +212,47 @@ test.describe("ERP_EditorRuntimePart", () => {
      *
      * * GIVEN a component that loads, but throws while rendering (`ScreenRenderError`, a fixture for this test)
      * * WHEN it's opened in editor mode
-     * * THEN the error is shown in the page (red), in place of the screen; the header is still there
+     * * THEN the error is shown in the page (red), in place of the screen
      */
     test_feature_ERR_render_error = test("feature_ERR_errors_displayed: error while rendering", async ({ page }) => {
         new ERP_EditorRuntimePartTad().feature_ERR_errors_displayed();
         await page.goto(APP + "?editScreenFile=src/screens/ScreenRenderError.tsx&editScreenComp=ScreenRenderError");
         await expect(page.locator(`pre[style*="color: red"]`)).toContainText("Thrown while rendering", { timeout: BOOT_TIMEOUT });
-        await expect(page.getByText("Editing component ScreenRenderError from")).toBeVisible();
+    });
+
+    /**
+     * ## GWT
+     *
+     * * GIVEN a host page w/ the page of the app in an iframe
+     * * WHEN a screen whose root has `style={{ position: "relative" }}` (`Screen2A`)
+     * * THEN after `ready`, the page reports mode `radEditor`; the elements are targets
+     * * WHEN a screen whose root doesn't (`Screen2B`)
+     * * THEN mode `preview`; no targets (as is)
+     * * WHEN a screen that fails while rendering (`ScreenRenderError`)
+     * * THEN no mode reported (unknown; the host knew nothing either)
+     */
+    test_feature_MODE = test("feature_MODE: reported to the host", async ({ page }) => {
+        new ERP_EditorRuntimePartTad().feature_MODE();
+        const ready = { protocol: EDITOR_HOST_PROTOCOL, type: "ready" };
+
+        // WHEN
+        let host = await openInHost(page, "?editScreenFile=src/screens/Screen2.tsx&editScreenComp=default");
+        // THEN
+        await expect.poll(host.received).toEqual([ready, { protocol: EDITOR_HOST_PROTOCOL, type: "modeChanged", mode: "radEditor" }]);
+        await expect(host.frame.locator(`.${TARGET_CLASS}`)).toHaveCount(5);
+
+        // WHEN
+        host = await openInHost(page, "?editScreenFile=src/screens/Screen2.tsx&editScreenComp=Screen2B");
+        // THEN
+        await expect.poll(host.received).toEqual([ready, { protocol: EDITOR_HOST_PROTOCOL, type: "modeChanged", mode: "preview" }]);
+        await expect(host.frame.locator(`.${TARGET_CLASS}`)).toHaveCount(0);
+
+        // WHEN
+        host = await openInHost(page, "?editScreenFile=src/screens/ScreenRenderError.tsx&editScreenComp=ScreenRenderError");
+        // THEN
+        await expect(host.frame.locator(`pre[style*="color: red"]`)).toContainText("Thrown while rendering");
+        // a mode would come right after `ready` (a microtask)
+        await page.waitForTimeout(500);
+        expect(await host.received()).toEqual([ready]);
     });
 });

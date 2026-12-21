@@ -1,12 +1,14 @@
 import { Children, cloneElement, Component, createRef, Fragment, isValidElement, memo, type ComponentClass, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { EditScreen } from "./editScreen.ts";
-import { EDITOR_HOST_PROTOCOL, isEditorHostMessage, type HostToRuntimeMessage, type RuntimeToHostMessage } from "./runtimeToHostProtocol.ts";
+import { EDITOR_HOST_PROTOCOL, isEditorHostMessage, type EditorMode, type HostToRuntimeMessage, type RuntimeToHostMessage } from "./runtimeToHostProtocol.ts";
 import { MoveableSelectoLayer } from "./MoveableSelectoLayer.tsx";
 import type { LayoutChange, LayoutTarget, MoveResizeLayerProps } from "./MoveResizeLayer.ts";
-import { idsOf, targetsOf, withSameIds } from "./selectionIds.ts";
+import { idsOf, illegalOf, targetsOf } from "./selectionIds.ts";
 
-/** On the root element of the edited screen: the area where the elements are moved / resized */
+/** On the container of the edited screen (or of its error). Present => the screen was loaded (or failed to) */
+export const SCREEN_CLASS = "rtb-editor-screen";
+/** On the root element of the edited screen, in mode `RAD Editor`: the area where the elements are moved / resized */
 export const AREA_CLASS = "rtb-editor-area";
 /** On each first level child of the root element: selectable, movable, resizable. Plus `${TARGET_CLASS}-<index>` */
 export const TARGET_CLASS = "rtb-editor-target";
@@ -47,6 +49,17 @@ function classNames(...names: Array<string | undefined>) {
     return names.filter(Boolean).join(" ");
 }
 
+/** For the user, e.g. `div`, `Button` */
+function tagOf(type: unknown): string {
+    if (typeof type === "string") {
+        return type;
+    }
+    const t = type as { displayName?: string, name?: string, render?: { displayName?: string, name?: string } } | null;
+    const name = t?.displayName || t?.name || t?.render?.displayName || t?.render?.name || "?";
+    // e.g. Mantine: `@mantine/core/Button`
+    return name.slice(name.lastIndexOf("/") + 1);
+}
+
 type ElementProps = { className?: string, style?: CSSProperties, children?: ReactNode, [ID_PROP]?: unknown };
 
 interface ScreenErrorBoundaryProps {
@@ -75,9 +88,12 @@ class ScreenErrorBoundary extends Component<ScreenErrorBoundaryProps, { error?: 
  * The part of the editor that runs in the page of the app: renders the edited screen and lets the user select / move / resize
  * its elements. A class => can be subclassed (e.g. for a UI lib) and set in `RuntimeBrowserReact.editorComponent`.
  *
- * React mode: the root element returned by the screen = the area (`position: relative`, grid in the background); its children
- * (first level) = the targets. They are enriched w/ CSS classes => they should forward `className` to their DOM element (e.g. HTML
- * elements, Mantine components).
+ * No UI of its own (no title...): the parent (e.g. the VS Code webview) shows it, cf. `ERP_EditorRuntimePartTad.feature_M_main`.
+ *
+ * Mode `RAD Editor` (cf. `feature_MRE_mode_RAD_editor`): the root element returned by the screen has `style={{ position: "relative" }}` => it's
+ * the area (grid in the background); its children (first level) = the targets. They are enriched w/ CSS classes => they should forward
+ * `className` to their DOM element (e.g. HTML elements, Mantine components). Otherwise: mode `Preview`, the screen as is. The mode is
+ * reported to the host (cf. `feature_MODE`). The illegal targets (no name / duplicate name): not selectable, cf. `feature_MRH_move_resize_handles`.
  */
 export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorRuntimePartState> {
 
@@ -92,13 +108,22 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
     protected screenContainerRef = createRef<HTMLDivElement>();
 
     /**
-     * Per target index (cf. `${TARGET_CLASS}-<index>`): its id (`ID_PROP`), if a string. Filled at each enrichment, i.e. at each render of
-     * the screen. Not in the DOM: the components don't have to pass this prop to their DOM element.
+     * Per target index (cf. `${TARGET_CLASS}-<index>`): its id (`ID_PROP`), if a string, and its tag (for the user). Filled at each
+     * enrichment, i.e. at each render of the screen. Not in the DOM: the components don't have to pass this prop to their DOM element.
+     * Illegal or not: computed from it when needed, cf. `illegalOf()`.
      */
-    protected targetIds: Array<string | undefined> = [];
+    protected targets: Array<{ id: string | undefined, tag: string } | undefined> = [];
+    /** The area that has our listeners (cf. `onAreaPointerDown`) */
+    private listenedArea?: HTMLElement;
 
     /** The selected ids, as the host knows them (it set them, or they were reported to it) => applied again when the area is rendered again (e.g. the screen remounted) */
     protected hostSelectedIds: string[] = [];
+
+    /** Set while rendering: by the enrichment of the screen (each render of the screen), or by an error (=> `undefined`, unknown) */
+    protected mode: EditorMode | undefined;
+    /** The last one sent to the host. `undefined` at first: the host doesn't know it either */
+    private reportedMode: EditorMode | undefined;
+    private mounted = false;
 
     /**
      * The wrapper component of the screen: enriches the screen's output at each render of the screen (the output is new at each render).
@@ -113,10 +138,28 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
             window.addEventListener("message", this.onWindowMessage);
             this.postToHost({ protocol: EDITOR_HOST_PROTOCOL, type: "ready" });
         }
+        this.mounted = true;
+        this.reportMode();
     }
 
     componentWillUnmount() {
+        this.mounted = false;
         window.removeEventListener("message", this.onWindowMessage);
+        this.listenArea(undefined);
+    }
+
+    /** `mode` was (maybe) changed by a render. Not reported during it: the screen may re-render alone (its state, hooks) => not via `componentDidUpdate()` */
+    protected setMode(mode: EditorMode | undefined) {
+        this.mode = mode;
+        queueMicrotask(() => this.reportMode());
+    }
+
+    /** Cf. `feature_MODE`: only the changes; only once mounted, i.e. after `ready` */
+    protected reportMode() {
+        if (this.mounted && window.parent !== window && this.mode !== this.reportedMode) {
+            this.reportedMode = this.mode;
+            this.postToHost({ protocol: EDITOR_HOST_PROTOCOL, type: "modeChanged", mode: this.mode });
+        }
     }
 
     /** Only from our host (the parent window); its origin is not known in advance (e.g. `vscode-webview://<random>`) */
@@ -136,28 +179,34 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
         }
     }
 
-    /** The id of a target (cf. `targetIds`); `undefined`: none, i.e. not linked to the host */
+    /** The id of a target (cf. `targets`); `undefined`: none, i.e. not linked to the host */
     protected idOf(target: LayoutTarget): string | undefined {
-        const prefix = TARGET_CLASS + "-";
-        const indexClass = Array.from(target.classList).find(name => name.startsWith(prefix));
-        return indexClass === undefined ? undefined : this.targetIds[Number(indexClass.slice(prefix.length))];
+        return this.targets[this.indexOf(target)]?.id;
     }
 
+    /** Cf. `${TARGET_CLASS}-<index>`; -1 if none */
+    protected indexOf(target: Element): number {
+        const prefix = TARGET_CLASS + "-";
+        const indexClass = Array.from(target.classList).find(name => name.startsWith(prefix));
+        return indexClass === undefined ? -1 : Number(indexClass.slice(prefix.length));
+    }
+
+    /** W/o the illegal ones => skipped by the marquee and by the host's selection */
     protected selectableTargets(area: HTMLElement): LayoutTarget[] {
-        return Array.from(area.querySelectorAll<HTMLElement>(`:scope > .${TARGET_CLASS}`));
+        return Array.from(area.querySelectorAll<HTMLElement>(`:scope > .${TARGET_CLASS}`))
+            .filter(target => !illegalOf(this.targets, this.indexOf(target)));
     }
 
     protected targetsOf(area: HTMLElement | undefined, ids: readonly string[]): LayoutTarget[] {
         return area === undefined ? [] : targetsOf(this.selectableTargets(area), ids, target => this.idOf(target));
     }
 
-    /** By the user (click, marquee...). Same id on several targets: all of them; then the host is told the ids */
+    /** By the user (click, marquee...); then the host is told the ids, in the order of the targets (as the user sees them) */
     protected onSelectedChange(next: LayoutTarget[]) {
         const area = this.state.area;
-        const idOf = (target: LayoutTarget) => this.idOf(target);
-        const selected = area === undefined ? next : withSameIds(this.selectableTargets(area), this.state.selected, next, idOf);
+        const selected = area === undefined ? next : this.selectableTargets(area).filter(target => next.includes(target));
         this.setState({ selected });
-        const ids = idsOf(selected, idOf);
+        const ids = idsOf(selected, target => this.idOf(target));
         if (window.parent !== window && !sameIds(ids, this.hostSelectedIds)) {
             this.hostSelectedIds = ids;
             this.postToHost({ protocol: EDITOR_HOST_PROTOCOL, type: "selectionChanged", ids });
@@ -179,14 +228,51 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
         if (area !== this.state.area) {
             this.setState({ area, selected: this.targetsOf(area, this.hostSelectedIds) });
         }
+        this.listenArea(area);
     }
+
+    private listenArea(area: HTMLElement | undefined) {
+        if (area !== this.listenedArea) {
+            for (const type of ["mousedown", "touchstart"]) {
+                this.listenedArea?.removeEventListener(type, this.onAreaPointerDown, { capture: true });
+                area?.addEventListener(type, this.onAreaPointerDown, { capture: true });
+            }
+            this.listenedArea = area;
+        }
+    }
+
+    /** The target (first level child of the area) that contains the event's target, if any */
+    private targetOfEvent(event: Event): Element | undefined {
+        const area = this.listenedArea;
+        let e = event.target instanceof Element ? event.target : null;
+        while (e && e.parentElement !== area) {
+            e = e.parentElement;
+        }
+        return e?.classList.contains(TARGET_CLASS) ? e : undefined;
+    }
+
+    /**
+     * `mousedown` on an illegal target (cf. `feature_MRH_move_resize_handles`) => stopped before the move / resize layer (which listens on
+     * the area or below, w/o capture) gets it => not selected, the selection stays as is; the host is told (=> a modal). Here (and not in
+     * the layer) => independent of the layer's lib. N.B. the clicks still reach the app: a known issue (cf. the featurebook workbook).
+     */
+    private onAreaPointerDown = (event: Event) => {
+        const target = this.targetOfEvent(event);
+        const element = target && illegalOf(this.targets, this.indexOf(target));
+        if (!element) {
+            return;
+        }
+        event.stopPropagation();
+        if (window.parent !== window) {
+            this.postToHost({ protocol: EDITOR_HOST_PROTOCOL, type: "illegalSelectAttempt", element });
+        }
+    };
 
     render() {
         const { editScreen } = this.props;
         const { area } = this.state;
         return <>
-            {this.renderHeader()}
-            <div ref={this.screenContainerRef}>
+            <div ref={this.screenContainerRef} className={SCREEN_CLASS}>
                 {editScreen.screen
                     // keyed: another screen => w/o the error of the previous one
                     ? <ScreenErrorBoundary key={editScreen.id + "#" + editScreen.exportName} renderError={error => this.renderError(error)}>
@@ -199,14 +285,8 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
         </>;
     }
 
-    protected renderHeader(): ReactNode {
-        return <>
-            <p>Editing component <b>{this.props.editScreen.exportName ?? "?"}</b> from <b>{this.props.editScreen.id}</b></p>
-            <hr />
-        </>;
-    }
-
     protected renderError(error: Error): ReactNode {
+        this.setMode(undefined);
         return <pre style={{ color: "red", whiteSpace: "pre-wrap" }}>{errorText(error)}</pre>;
     }
 
@@ -246,29 +326,32 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
         return this.enriching.component;
     }
 
-    /** The root => the area; its children => the targets */
+    /**
+     * Cf. `feature_MRE_mode_RAD_editor`: only a root w/ `style={{ position: "relative" }}` (on its `ReactElement`; not a CSS class, Mantine's
+     * `pos`...) => mode `RAD Editor`: the root => the area; its children => the targets. Otherwise (incl. a fragment / text / nothing):
+     * mode `Preview`, as is.
+     */
     protected enrichRoot(root: ReactNode): ReactNode {
-        if (!isValidElement<ElementProps>(root) || root.type === Fragment) {
-            return <>
-                <p style={{ color: "red" }}>Not editable: the screen should return one element (e.g. a &lt;div&gt;), not a fragment / text / nothing</p>
-                {root}
-            </>;
+        if (!isValidElement<ElementProps>(root) || root.type === Fragment || root.props.style?.position !== "relative") {
+            this.setMode("preview");
+            return root;
         }
-        const targetIds: Array<string | undefined> = [];
+        this.setMode("radEditor");
+        const targets: typeof this.targets = [];
         const children = Children.map(root.props.children, (child, index) => {
             if (!isValidElement<ElementProps>(child)) {
                 return child;
             }
             const id = child.props[ID_PROP];
-            targetIds[index] = typeof id === "string" ? id : undefined;
+            targets[index] = { id: typeof id === "string" ? id : undefined, tag: tagOf(child.type) };
             return cloneElement(child, { className: classNames(child.props.className, TARGET_CLASS, `${TARGET_CLASS}-${index}`) });
         });
-        this.targetIds = targetIds;
+        this.targets = targets;
         return cloneElement(root, { className: classNames(root.props.className, AREA_CLASS), style: this.areaStyle(root.props.style) }, children);
     }
 
     protected areaStyle(style: CSSProperties | undefined): CSSProperties {
-        const result: CSSProperties = { position: "relative", ...style };
+        const result: CSSProperties = { ...style };
         if (!result.backgroundImage) {
             result.backgroundImage = "linear-gradient(to right, #e9ecef 1px, transparent 1px), linear-gradient(to bottom, #e9ecef 1px, transparent 1px)";
             result.backgroundSize = `${this.gridSize}px ${this.gridSize}px`;

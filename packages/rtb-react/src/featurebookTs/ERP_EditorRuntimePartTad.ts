@@ -1,5 +1,5 @@
 import { Scenario, testedBy } from "@famiprog/dummy-tad-annotations";
-import type { test_feature_ERR_missing_comp, test_feature_ERR_render_error, test_feature_LC_demo_links, test_feature_M_host_selection, test_feature_MRH_moveable } from "../../test/ERP_EditorRuntimePart.test";
+import type { test_feature_ERR_missing_comp, test_feature_ERR_render_error, test_feature_LC_demo_links, test_feature_M_host_selection, test_feature_MODE, test_feature_MRH_illegal, test_feature_MRH_moveable } from "../../test/ERP_EditorRuntimePart.test";
 import type { test_loadEditScreen_comp_required } from "../../test/editScreen.test";
 
 export class ERP_EditorRuntimePartTad {
@@ -21,35 +21,20 @@ export class ERP_EditorRuntimePartTad {
     }
 
     /**
-     * The main feature of the editor is to provide RAD like (e.g. Delphi) dev experience. The editor
-     *
      * `EditorRuntimePart` is a React class component. Maybe others will want
      * to override stuff, or maybe a certain UI lib needs additional logic. The editor doesn't make assumption on the
      * underlying lib (e.g. `mantine`, `Ant Design`, etc.).
-     *
-     * Select / move / resize is a plugin, for the case we'll want to switch the underlying lib or write our own logic.
-     * The editor only knows the contract `MoveResizeLayerProps`; the implementation is set in `EditorRuntimePart.moveResizeLayer`.
-     * The default one, `MoveableSelectoLayer`, uses `react-moveable` & `react-selecto`. At the end of a move / resize, the plugin
-     * reports the new boxes to the editor (`onLayoutEnd()`).
-     *
-     * The editor iterates over the first level of children. For React: it works at `ReactElement` level,
-     * i.e. it calls the original function, and enriches the elements.
-     *
-     * Only if the root is an "absolute parent": its `ReactElement` has `style={{ position: "relative", ... }}` (other keys allowed). Only this
-     * counts: not a CSS class, Mantine's `pos="relative"`, etc. Same rule as in the VS Code extension (`(OUT/UI_M)`). Otherwise: no enrichment,
-     * the screen is shown as is (a plain preview). The editor doesn't add `position: relative` itself.
-     *
-     * After the render, if the root's DOM element is still `position: static` (i.e. the root component doesn't pass `style` to its DOM element):
-     * a message "The root doesn't apply `style`: wrap it in a `<div>`" and no enrichment.
-     *
-     * The id of an element: its `data-compName` prop (read on the `ReactElement`, it doesn't need to reach the DOM). It's the link w/ the
-     * source / the Outline (selection, both directions). Same id on several elements: selecting one selects all.
-     *
-     * Communication w/ the host (e.g. the VS Code webview that contains the page in an iframe): `postMessage`, both directions, w/ the ids:
-     * the host sets the selection; the editor reports its selection changes. Other origin => check where messages come from.
-     * The types: `runtimeToHostProtocol.ts`, that a host imports alone: `@famiprog/rtb-react/runtimeToHostProtocol`. Not via `@famiprog/rtb-react`:
-     * that one brings the whole lib (React, moveable, `.tsx`) => the host would type-check and bundle it. This file has no imports. When loaded, the page says `ready` =>
-     * the host answers w/ `select` (its current selection).
+     * 
+     * There is a symbiosis between this (runtime part) and `(UI)`: the VS Code extension part. Specs marked w/ 🎛️, are such symbiotic features:
+     * the source and data come from here, and it is processed/executed in the extension (web view and/or host).
+     * The parent/webview uses `@famiprog/rtb-react/runtimeToHostProtocol` (not `@famiprog/rtb-react`:
+     * that one brings the whole lib (React, moveable, `.tsx`)). The parent/webview then forwards to parent-parent/host.
+     * 
+     * 🎛️There is a new line in the header where we display stuff coming from here. We need that in the webview because
+     * it has UI lib (mantine), so it can display nice components. This doesn't have any UI (just plain/ugly HTML).
+     * 
+     * Hence the page shows only the screen (and the errors, cf. `(ERP/ERR)`): no title. The parent is responsible for showing UI stuff. 
+     * Opened directly in the browser (no parent): only the screen.
      */
     @Scenario
     feature_M_main() {
@@ -57,9 +42,57 @@ export class ERP_EditorRuntimePartTad {
     }
 
     /**
+     * There are 2 modes:
+     * * **Preview**. Use case: pretty much any React component. E.g. split screen: user edits the source file (left),
+     * and he/she sees the results (right). 
+     * * **RAD Editor**. Use case: provide RAD like (e.g. Delphi) dev experience. This is more opinionated. More in `(ERP/MRE)`.
+     * 
+     * 🎛️ 2 badges: `Preview`, `RAD Editor` and an `i` w/ info. The current mode is shown. Even if we could have compacted,
+     * we want to make it clear to the user: "we have RAD features". If hidden behind an "i" w/ bla bla: discoverability is 👎.
+     * 
+     * 🎛️ The page sends its mode to the parent: once loaded, then at each change (e.g. the screen's code edited => the root gains / loses
+     * `position: "relative"`). Mode not known yet (e.g. page loading, or a page w/o runtime part): the badges are both disabled.
+     */
+    @Scenario
+    feature_MODE() {
+        testedBy<typeof test_feature_MODE>();
+    }
+
+    /**
+     * `RAD Editor` mode is active if the root is an "absolute parent": its `ReactElement` has `style={{ position: "relative", ... }}` (other keys allowed). See `(OUT/UI_M)`.
+     * 
+     * The editor iterates over the first level of children. It works at `ReactElement` level,
+     * i.e. it calls the original function, and enriches the elements, to activate move/resize behavior.
+     * 
+     * Select / move / resize uses a plugin architecture (for the case we'll want to switch the underlying lib or write our own logic).
+     * Current impl uses `react-moveable` & `react-selecto`.
+     */
+    @Scenario
+    feature_MRE_mode_RAD_editor() {
+    }
+
+    /**
      * The elements (first level children) can be selected:
      * * click => select one; shift + click => add to / remove from the selection;
      * * drag on an empty zone => selection rectangle (marquee).
+     * 
+     * The id/name of an element = its `data-compName` prop (read on the `ReactElement`, it doesn't need to reach the DOM). It's the link w/ the
+     * source / the Outline (selection, both directions). We couldn't use the `/0/1...` syntax of `(OUT)`. It's different how the tree is seen at
+     * design time (by `(OUT)`) and at runtime (by this). Complex and fragile to try to match.
+     * 
+     * An element in an "illegal" state (no name, or duplicate name) can't be selected; the user is told why.
+     *
+     * <details>
+     *
+     * * "illegal" = no name (no `data-compName` w/ a string) or duplicate name (several elements w/ the same `data-compName`). I.e. duplicates
+     * are forbidden: a name identifies exactly one element.
+     * * Click (or shift + click) on an illegal element => 🎛️a modal, w/ the reason (no name / duplicate name, and how many elements share
+     * it). Its glass blocks the clicks inside the page. The element doesn't get handles; the current selection stays as is.
+     * * Marquee => the illegal elements are skipped (silently).
+     * * Selection from the host (e.g. the Outline) => the illegal elements are skipped. The Outline marks them red (cf. `(OUT/UI_M)`).
+     * * The runtime reports the click attempts to the parent (a message of the runtime ↔ host protocol). The parent shows the modal (the
+     * runtime page shows no UI of its own), w/ a React component, over the iframe. 🟠TODO the component will be richer later, w/ actions.
+     * </details>
      *
      * The selection has handles:
      * * drag => move;
@@ -68,16 +101,11 @@ export class ERP_EditorRuntimePartTad {
      * While moving / resizing: snap to the grid (shown in the background) and to guidelines.
      *
      * Result: absolute positioning, i.e. `position: absolute` + `left`, `top`, `width`, `height` (px).
-     *
-     * Element w/o id (no `data-compName`): can be selected, but w/ red handles; no move / resize (the result couldn't be written back to the
-     * source). Not linked to the Outline.
-     *
-     * Clicks etc. don't reach the app (e.g. a button's `onClick`, a checkbox toggle, a link): the area blocks them, after select / move / resize
-     * got them.
      */
     @Scenario
     feature_MRH_move_resize_handles() {
         testedBy<typeof test_feature_MRH_moveable>();
+        testedBy<typeof test_feature_MRH_illegal>();
     }
 
     /**
