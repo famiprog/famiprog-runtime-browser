@@ -3,7 +3,7 @@ import { Component } from 'react';
 
 /**
  * Mode `RAD Editor` (cf. `(ERP/MODE)`). The ids (`data-compName`) link the elements to the host, cf. `(ERP/M)`. "Illegal" elements (cf.
- * `(ERP/MRH)`), not selectable: 2 elements share `Button3` (e.g. a copy / paste); `No id` has none.
+ * `UI_UiEditorTad.feature_M_RISA_message_runtime_illegal_select_attempt`), not selectable: 2 elements share `Button3` (e.g. a copy / paste); `No id` has none.
  */
 export default class Screen2A extends Component {
     render() {

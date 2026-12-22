@@ -98,10 +98,10 @@ class ScreenErrorBoundary extends Component<ScreenErrorBoundaryProps, { error?: 
  *
  * No UI of its own (no title...): the parent (e.g. the VS Code webview) shows it, cf. `ERP_EditorRuntimePartTad.feature_M_main`.
  *
- * Mode `RAD Editor` (cf. `feature_MRE_mode_RAD_editor`): the root element returned by the screen has `style={{ position: "relative" }}` => it's
+ * Mode `RAD Editor` (cf. `UI_UiEditorTad.feature_M_RMC_message_runtime_mode_changed`): the root element returned by the screen has `style={{ position: "relative" }}` => it's
  * the area (grid in the background); its children (first level) = the targets. They are enriched w/ CSS classes => they should forward
  * `className` to their DOM element (e.g. HTML elements, Mantine components). Otherwise: mode `Preview`, the screen as is. The mode is
- * reported to the host (cf. `feature_MODE`). The illegal targets (no name / duplicate name): not selectable, cf. `feature_MRH_move_resize_handles`.
+ * reported to the host. The illegal targets (no name / duplicate name): not selectable, cf. `UI_UiEditorTad.feature_M_RISA_message_runtime_illegal_select_attempt`.
  */
 export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorRuntimePartState> {
 
@@ -173,7 +173,7 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
         queueMicrotask(() => this.reportMode());
     }
 
-    /** Cf. `feature_MODE`: only the changes; only once mounted, i.e. after `ready` */
+    /** Cf. `UI_UiEditorTad.feature_M_RMC_message_runtime_mode_changed`: only the changes; only once mounted, i.e. after `ready` */
     protected reportMode() {
         if (this.mounted && window.parent !== window && this.mode !== this.reportedMode) {
             this.reportedMode = this.mode;
@@ -208,7 +208,7 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
         this.lastMouse = { x: event.clientX, y: event.clientY };
     };
 
-    /** Cf. `feature_MRW_move_resize_window`: the focus may stay in the page (e.g. after the drag) => the keys go to the host */
+    /** Cf. `UI_UiEditorTad.feature_M_RKD_message_runtime_key_down`: the focus may stay in the page (e.g. after the drag) => the keys go to the host */
     private onWindowKeyDown = (event: KeyboardEvent) => {
         const key = event.key as RuntimeKeyDown["key"];
         if (!this.moveResizeWindowOpened || !FORWARDED_KEYS.includes(key) || event.altKey || event.ctrlKey || event.metaKey) {
@@ -314,7 +314,7 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
     }
 
     /**
-     * `mousedown` on an illegal target (cf. `feature_MRH_move_resize_handles`) => stopped before the move / resize layer (which listens on
+     * `mousedown` on an illegal target (cf. `UI_UiEditorTad.feature_M_RISA_message_runtime_illegal_select_attempt`) => stopped before the move / resize layer (which listens on
      * the area or below, w/o capture) gets it => not selected, the selection stays as is; the host is told (=> a modal). Here (and not in
      * the layer) => independent of the layer's lib. N.B. the clicks still reach the app: a known issue (cf. the featurebook workbook).
      */
@@ -389,7 +389,7 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
     }
 
     /**
-     * Cf. `feature_MRE_mode_RAD_editor`: only a root w/ `style={{ position: "relative" }}` (on its `ReactElement`; not a CSS class, Mantine's
+     * Cf. `UI_UiEditorTad.feature_M_RMC_message_runtime_mode_changed`: only a root w/ `style={{ position: "relative" }}` (on its `ReactElement`; not a CSS class, Mantine's
      * `pos`...) => mode `RAD Editor`: the root => the area; its children => the targets. Otherwise (incl. a fragment / text / nothing):
      * mode `Preview`, as is.
      */
@@ -436,14 +436,14 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
         return <Layer {...props} />;
     }
 
-    /** A move / resize started => the host hides its window (if open), cf. `feature_MRW_move_resize_window` */
+    /** A move / resize started => the host hides its window (if open), cf. `UI_UiEditorTad.feature_M_RLS_message_runtime_layout_started` */
     protected onLayoutStart() {
         if (window.parent !== window) {
             this.postToHost({ protocol: EDITOR_HOST_PROTOCOL, type: "layoutStarted" } satisfies RuntimeLayoutStarted);
         }
     }
 
-    /** A move / resize ended => the host shows its window, cf. `feature_MRW_move_resize_window` */
+    /** A move / resize ended => the host shows its window, cf. `UI_UiEditorTad.feature_M_RLE_message_runtime_layout_ended` */
     protected onLayoutEnd(changes: LayoutChange[], operation: LayoutOperation) {
         if (window.parent === window) {
             return;

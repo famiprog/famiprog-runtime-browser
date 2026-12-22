@@ -5,14 +5,14 @@ import { AREA_CLASS, SCREEN_CLASS, TARGET_CLASS } from "../src/editorRuntimePart
 import { EDITOR_HOST_PROTOCOL, type HostToRuntimeMessage, type RuntimeLayoutEnded, type RuntimeToHostMessage } from "../src/editorRuntimePart/runtimeToHostProtocol.ts";
 
 export let test_feature_LC_demo_links: any;
-export let test_feature_MRH_moveable: any;
-export let test_feature_MRH_illegal: any;
+export let test_feature_M_moveable: any;
+export let test_feature_M_illegal: any;
 export let test_feature_ERR_missing_comp: any;
 export let test_feature_ERR_render_error: any;
 export let test_feature_M_host_selection: any;
-export let test_feature_MODE: any;
-export let test_feature_MRW_protocol: any;
-export let test_feature_MRW_absolute_wo_size: any;
+export let test_feature_M_mode: any;
+export let test_feature_M_layout_protocol: any;
+export let test_feature_M_absolute_wo_size: any;
 
 const APP = "/packages/sample-app-react/index.html";
 /** The 1st load: the SW installs, maybe downloads */
@@ -89,8 +89,8 @@ test.describe("ERP_EditorRuntimePart", () => {
      * * WHEN it's dragged (by 23, 141 => 343, 161), to a zone w/o other elements nearby (they are guidelines too => would snap there)
      * * THEN it moved, snapped to the grid (10px) => 340, 160
      */
-    test_feature_MRH_moveable = test("feature_MRH_move_resize_handles: select, handles, drag + snap", async ({ page }) => {
-        new ERP_EditorRuntimePartTad().feature_MRH_move_resize_handles();
+    test_feature_M_moveable = test("feature_M_main: select, handles, drag + snap", async ({ page }) => {
+        new ERP_EditorRuntimePartTad().feature_M_main();
         await page.goto(APP + "?editScreenFile=src/screens/Screen1.tsx&editScreenComp=Screen1");
         await expectScreenLoaded(page);
         const div = page.locator(`.${TARGET_CLASS}`).filter({ hasText: "A div" });
@@ -159,8 +159,8 @@ test.describe("ERP_EditorRuntimePart", () => {
      * * WHEN a marquee over `Button2`, `Button3 a`, `Button3 b`
      * * THEN only `Button2`
      */
-    test_feature_MRH_illegal = test("feature_MRH_move_resize_handles: illegal elements", async ({ page }) => {
-        new ERP_EditorRuntimePartTad().feature_MRH_move_resize_handles();
+    test_feature_M_illegal = test("feature_M_main: illegal elements", async ({ page }) => {
+        new ERP_EditorRuntimePartTad().feature_M_main();
         const { frame, received, sendToRuntime } = await openInHost(page, "?editScreenFile=src/screens/Screen2.tsx&editScreenComp=default");
         const ofType = async <T extends RuntimeToHostMessage["type"]>(type: T) =>
             (await received()).filter((m): m is Extract<RuntimeToHostMessage, { type: T }> => m.type === type);
@@ -233,8 +233,8 @@ test.describe("ERP_EditorRuntimePart", () => {
      * * WHEN a screen that fails while rendering (`ScreenRenderError`)
      * * THEN no mode reported (unknown; the host knew nothing either)
      */
-    test_feature_MODE = test("feature_MODE: reported to the host", async ({ page }) => {
-        new ERP_EditorRuntimePartTad().feature_MODE();
+    test_feature_M_mode = test("feature_M_main: the mode, reported to the host", async ({ page }) => {
+        new ERP_EditorRuntimePartTad().feature_M_main();
         const ready = { protocol: EDITOR_HOST_PROTOCOL, type: "ready" };
 
         // WHEN
@@ -271,8 +271,8 @@ test.describe("ERP_EditorRuntimePart", () => {
      * * WHEN the host says the window is open; a key in the page
      * * THEN forwarded (`keyDown`); after the window closed: not
      */
-    test_feature_MRW_protocol = test("feature_MRW_move_resize_window: the protocol", async ({ page }) => {
-        new ERP_EditorRuntimePartTad().feature_MRW_move_resize_window();
+    test_feature_M_layout_protocol = test("feature_M_main: move / resize, the protocol", async ({ page }) => {
+        new ERP_EditorRuntimePartTad().feature_M_main();
         const { frame, received, sendToRuntime } = await openInHost(page, "?editScreenFile=src/screens/Screen2.tsx&editScreenComp=default");
         const layoutMessages = async () => (await received()).filter(m => m.type === "layoutStarted" || m.type === "layoutEnded");
         const button1 = frame.locator(`.${TARGET_CLASS}`).filter({ hasText: "Button1" });
@@ -332,8 +332,8 @@ test.describe("ERP_EditorRuntimePart", () => {
      * * WHEN it's dragged
      * * THEN `layoutEnded`: its size before = after = its real size (a bug: w/o inline `width` / `height` => `NaN` => written as 0)
      */
-    test_feature_MRW_absolute_wo_size = test("feature_MRW_move_resize_window: absolute w/o width / height", async ({ page }) => {
-        new ERP_EditorRuntimePartTad().feature_MRW_move_resize_window();
+    test_feature_M_absolute_wo_size = test("feature_M_main: move / resize, absolute w/o width / height", async ({ page }) => {
+        new ERP_EditorRuntimePartTad().feature_M_main();
         const { frame, received } = await openInHost(page, "?editScreenFile=src/screens/Screen2.tsx&editScreenComp=default");
         const button1 = frame.locator(`.${TARGET_CLASS}`).filter({ hasText: "Button1" });
         const size = await button1.evaluate(e => {

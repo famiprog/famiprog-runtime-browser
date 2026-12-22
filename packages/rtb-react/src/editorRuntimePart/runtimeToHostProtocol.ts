@@ -21,7 +21,7 @@ export interface RuntimeSelectionChanged extends EditorHostMessageBase {
     ids: string[];
 }
 
-/** Cf. `ERP_EditorRuntimePartTad.feature_MODE`. Decided by the screen's code (`feature_MRE_mode_RAD_editor`) */
+/** Cf. `UI_UiEditorTad.feature_M_RMC_message_runtime_mode_changed`. Decided by the screen's code */
 export type EditorMode = "preview" | "radEditor";
 
 /**
@@ -33,7 +33,7 @@ export interface RuntimeModeChanged extends EditorHostMessageBase {
     mode: EditorMode | undefined;
 }
 
-/** Cf. `ERP_EditorRuntimePartTad.feature_MRH_move_resize_handles`: an element that can't be selected (no name, or a duplicate name) */
+/** Cf. `UI_UiEditorTad.feature_M_RISA_message_runtime_illegal_select_attempt`: an element that can't be selected (no name, or a duplicate name) */
 export interface IllegalElement {
     reason: "noName" | "duplicateName";
     /** E.g. `div`, `Button` */
@@ -67,7 +67,7 @@ export interface ViewportRect {
 }
 
 /**
- * Cf. `ERP_EditorRuntimePartTad.feature_MRW_move_resize_window`. `direction`: of the handle used for a resize, e.g. `[-1, -1]` = top-left
+ * Cf. `UI_UiEditorTad.feature_M_RLE_message_runtime_layout_ended`. `direction`: of the handle used for a resize, e.g. `[-1, -1]` = top-left
  * (N + W), `[1, 0]` = E; `[0, 0]` for a move
  */
 export interface MoveResizeOperation {

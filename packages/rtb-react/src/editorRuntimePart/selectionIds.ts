@@ -17,7 +17,7 @@ export function targetsOf<T>(all: readonly T[], ids: readonly string[], idOf: (t
 }
 
 /**
- * Why `elements[index]` is illegal (cf. `ERP_EditorRuntimePartTad.feature_MRH_move_resize_handles`), or `undefined` if legal (or not an
+ * Why `elements[index]` is illegal (cf. `UI_UiEditorTad.feature_M_RISA_message_runtime_illegal_select_attempt`), or `undefined` if legal (or not an
  * element, e.g. a text child => a hole in `elements`).
  */
 export function illegalOf(elements: ReadonlyArray<{ id: string | undefined, tag: string } | undefined>, index: number): IllegalElement | undefined {
