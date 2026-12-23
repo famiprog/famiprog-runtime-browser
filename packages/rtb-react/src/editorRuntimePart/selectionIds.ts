@@ -25,9 +25,10 @@ export function illegalOf(elements: ReadonlyArray<{ id: string | undefined, tag:
     if (e === undefined) {
         return undefined;
     }
+    const same = elements.filter(other => other !== undefined && other.id === e.id);
+    const position = { count: same.length, index: same.indexOf(e) };
     if (e.id === undefined) {
-        return { reason: "noName", tag: e.tag };
+        return { reason: "noName", tag: e.tag, ...position };
     }
-    const count = elements.filter(other => other?.id === e.id).length;
-    return count > 1 ? { reason: "duplicateName", tag: e.tag, name: e.id, count } : undefined;
+    return same.length > 1 ? { reason: "duplicateName", tag: e.tag, name: e.id, ...position } : undefined;
 }

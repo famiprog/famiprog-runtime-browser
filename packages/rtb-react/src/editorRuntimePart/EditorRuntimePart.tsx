@@ -123,7 +123,10 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
             window.addEventListener("pointermove", this.onWindowPointer, { capture: true });
             window.addEventListener("pointerup", this.onWindowPointer, { capture: true });
             window.addEventListener("keydown", this.onWindowKeyDown);
-            this.postToHost({ protocol: EDITOR_HOST_PROTOCOL, type: "ready", templateCategories: RuntimeBrowserReact.templateCategories } satisfies RuntimeReady);
+            this.postToHost({
+                protocol: EDITOR_HOST_PROTOCOL, type: "ready", templateCategories: RuntimeBrowserReact.templateCategories,
+                componentDescriptors: RuntimeBrowserReact.componentDescriptors,
+            } satisfies RuntimeReady);
         }
         this.mounted = true;
         this.reportMode();

@@ -1,6 +1,8 @@
 // The protocol between the page (`EditorRuntimePart`, in the app) and its host (e.g. the UI editor of the VS Code extension, which shows the
 // page in an iframe). Cf. `ERP_EditorRuntimePartTad.feature_M_main`. Via `postMessage`, both directions.
-// No imports => a host can import this file alone (`@famiprog/rtb-react/runtimeToHostProtocol`), w/o React & co.
+// Only type imports => a host can import this file alone (`@famiprog/rtb-react/runtimeToHostProtocol`), w/o React & co.
+
+import type { JSONSchema7 } from "json-schema";
 
 /** In every message => the messages of others (e.g. Live Server, browser extensions) are ignored */
 export const EDITOR_HOST_PROTOCOL = "famiprog.editorHost";
@@ -24,10 +26,23 @@ export interface Template {
     label: string;
 }
 
+export interface PropertySchema extends JSONSchema7 {
+    editor?: "color" | "size";
+}
+
+export interface ComponentDescriptor {
+    /** As in the source, e.g. `Button`, `Tabs.Tab` */
+    tag: string;
+    properties: { [name: string]: PropertySchema };
+}
+
+export type ComponentDescriptors = { [tagName: string]: ComponentDescriptor };
+
 /** Runtime -> host: the page is loaded (also after each reload) => the host answers w/ `HostSelect`, the current selection */
 export interface RuntimeReady extends EditorHostMessageBase {
     type: "ready";
     templateCategories: TemplateCategory[];
+    componentDescriptors: ComponentDescriptors;
 }
 
 /**
@@ -40,6 +55,8 @@ export interface RuntimeTemplateSource extends EditorHostMessageBase {
     templateId: string;
     /** The source of the template's component (cf. `@keepSource`); `undefined` if not kept */
     source: string | undefined;
+    /** The imports of the file of the template (cf. `KeptSource.imports`), e.g. to add those used to the file where the template is inserted */
+    imports: string | undefined;
 }
 
 /** Runtime -> host: the user changed the selection in the page */
@@ -68,8 +85,10 @@ export interface IllegalElement {
     tag: string;
     /** `duplicateName`: the name */
     name?: string;
-    /** `duplicateName`: how many elements have this name */
-    count?: number;
+    /** `duplicateName`: how many elements have this name; `noName`: how many have no name */
+    count: number;
+    /** Which one of those `count` (from 0, in the order of the source) => the host finds it in the source, to name it */
+    index: number;
 }
 
 /** Runtime -> host: the user clicked an illegal element (=> not selected) => the host tells why (a modal) */

@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { RTB_RuntimeBrowserReactTad } from "../src/featurebookTs/RTB_RuntimeBrowserReactTad.ts";
 import { SCREEN_CLASS } from "../src/editorRuntimePart/EditorRuntimePart.tsx";
 import { EDITOR_HOST_PROTOCOL, type RuntimeToHostMessage } from "../src/editorRuntimePart/runtimeToHostProtocol.ts";
+import { RTB_MANTINE_TEMPLATE_CATEGORIES } from "./support/rtbMantineTemplates.ts";
 
 export let test_feature_BOOT: any;
 export let test_feature_BOOT_template_mode: any;
@@ -52,7 +53,7 @@ test.describe("RTB_RuntimeBrowserReact", () => {
     /**
      * ## GWT
      *
-     * * GIVEN `sample-app-react`, w/ rtb-mantine (=> its templates: `button.Button_Basic`, `button.Button_Gradient`, `button.Buttons_Variants`); its main page lists the template links
+     * * GIVEN `sample-app-react`, w/ rtb-mantine (=> its templates: `RTB_MANTINE_TEMPLATE_CATEGORIES`, e.g. `button.Button_Basic`); its main page lists the template links
      * * WHEN1 each link of a registered template is opened
      * * THEN1 the template is shown; no editor; `Main` was not run (=> `src/Main.tsx` not requested, no "Editor mode links:")
      * * WHEN2 an unknown template (`?templateId=button.nope`)
@@ -67,15 +68,21 @@ test.describe("RTB_RuntimeBrowserReact", () => {
         const links = page.locator("li > a[href^='?templateId=']");
         await expect(links.first()).toBeVisible({ timeout: BOOT_TIMEOUT });
         const hrefs = await links.evaluateAll(as => as.map(a => a.getAttribute("href")!));
-        expect(hrefs).toEqual(["?templateId=button.Button_Basic", "?templateId=button.Button_Gradient", "?templateId=button.Buttons_Variants", "?templateId=button.nope"]);
+        const templateIds = RTB_MANTINE_TEMPLATE_CATEGORIES.flatMap(category => category.templates.map(template => `${category.categoryId}.${template.templateShortId}`));
+        expect(hrefs).toEqual([...templateIds, "button.nope"].map(id => `?templateId=${id}`));
 
         // WHEN1
-        for (const [href, text] of [["?templateId=button.Button_Basic", "Push me!"], ["?templateId=button.Button_Gradient", "Gradient button"], ["?templateId=button.Buttons_Variants", "Outline button"]]) {
+        const buttonTexts: Record<string, string> = { "button.Button_Basic": "Push me!", "button.Button_Gradient": "Gradient button", "button.Buttons_Variants": "Outline button" };
+        for (const templateId of templateIds) {
+            const href = `?templateId=${templateId}`;
             await test.step(href, async () => {
                 requests.length = 0;
                 await page.goto(APP + href);
                 // THEN1
-                await expect(page.getByRole("button", { name: text })).toBeVisible({ timeout: BOOT_TIMEOUT });
+                await expect(page.locator("#root [class*=mantine-]").first()).toBeVisible({ timeout: BOOT_TIMEOUT });
+                if (buttonTexts[templateId]) {
+                    await expect(page.getByRole("button", { name: buttonTexts[templateId] })).toBeVisible();
+                }
                 await expect(page.locator(`.${SCREEN_CLASS}`)).toHaveCount(0);
                 await expect(page.getByText("Editor mode links:")).toHaveCount(0);
                 await expect(page.locator(`pre[style*="color: red"]`)).toHaveCount(0);
@@ -88,7 +95,7 @@ test.describe("RTB_RuntimeBrowserReact", () => {
         // THEN2
         const error = page.locator(`pre[style*="color: red"]`);
         await expect(error).toContainText("Cannot find template w/ id = button.nope", { timeout: BOOT_TIMEOUT });
-        await expect(error).toContainText("button.Button_Basic,button.Button_Gradient,button.Buttons_Variants");
+        await expect(error).toContainText(templateIds.join());
     });
 
     /**
@@ -96,7 +103,8 @@ test.describe("RTB_RuntimeBrowserReact", () => {
      *
      * * GIVEN a host page (served by the test) w/ `?templateId=button.Button_Basic` in an iframe
      * * WHEN the template is shown
-     * * THEN the page posts `templateSource` w/ the source of the component (`@keepSource` in rtb-mantine's `ButtonExamples.tsx`)
+     * * THEN the page posts `templateSource` w/ the source of the component (`@keepSource` in rtb-mantine's `ButtonExamples.tsx`) and the
+     *   imports of its file
      */
     test_feature_BOOT_template_source = test("feature_BOOT: template mode, in an iframe => posts its source", async ({ page }) => {
         new RTB_RuntimeBrowserReactTad().feature_BOOT();
@@ -119,6 +127,7 @@ test.describe("RTB_RuntimeBrowserReact", () => {
         await expect.poll(received).toEqual([{
             protocol: EDITOR_HOST_PROTOCOL, type: "templateSource", templateId: "button.Button_Basic",
             source: expect.stringMatching(/^export function Button_Basic\(\) \{[\s\S]*Push me![\s\S]*\}$/),
+            imports: "import { Button, Group, MantineProvider } from '@mantine/core';\nimport { PlusIcon } from '@phosphor-icons/react';",
         }]);
     });
 });

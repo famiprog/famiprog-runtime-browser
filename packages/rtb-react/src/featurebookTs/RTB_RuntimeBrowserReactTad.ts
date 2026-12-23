@@ -1,5 +1,6 @@
 import { Scenario, testedBy } from "@famiprog/dummy-tad-annotations";
 import type { test_feature_BOOT, test_feature_BOOT_template_mode, test_feature_BOOT_template_source } from "../../test/RTB_RuntimeBrowserReact.test";
+import type { test_feature_M_host_selection } from "../../test/ERP_EditorRuntimePart.test";
 import type { test_editScreenUrl_security } from "../../test/editScreen.test";
 
 export class RTB_RuntimeBrowserReactTad {
@@ -34,6 +35,15 @@ export class RTB_RuntimeBrowserReactTad {
         testedBy<typeof test_feature_BOOT>();
         testedBy<typeof test_feature_BOOT_template_mode>();
         testedBy<typeof test_feature_BOOT_template_source>();
+    }
+
+    /**
+     * Cf. `RuntimeBrowserReact.addComponentDescriptor(componentDescriptor)`.
+     */
+    @Scenario
+    feature_PD_property_descriptors() {
+        // the content of `ready`
+        testedBy<typeof test_feature_M_host_selection>();
     }
 
     /**

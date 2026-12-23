@@ -4,6 +4,7 @@ Go to [Featurebook > Index](../FEATUREBOOK.md)
 ## TOC
 
 * [`@Scenario` `feature_BOOT()`](#feature_BOOT)
+* [`@Scenario` `feature_PD_property_descriptors()`](#feature_PD_property_descriptors)
 * [`@Scenario` `feature_SEC_security()`](#feature_SEC_security)
 
 ## Scenarios
@@ -39,6 +40,18 @@ yarn demo
 # click "sample-app-react", then the links of the page (e.g. ?editScreenFile=src/DemoKeepSource.tsx&editScreenComp=DemoKeepSource,
 # ?templateId=button.Button_Basic)
 ```
+</td></tr>
+</table>
+
+<a id="feature_PD_property_descriptors"></a>
+<table>
+<tr><td> 
+
+`@Scenario` `feature_PD_property_descriptors()`<br />
+</td></tr>
+<tr><td>
+
+Cf. `RuntimeBrowserReact.addComponentDescriptor(componentDescriptor)`.
 </td></tr>
 </table>
 

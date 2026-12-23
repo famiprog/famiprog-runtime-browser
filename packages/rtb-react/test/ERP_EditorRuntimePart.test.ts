@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { ERP_EditorRuntimePartTad } from "../src/featurebookTs/ERP_EditorRuntimePartTad.ts";
 import { AREA_CLASS, SCREEN_CLASS, TARGET_CLASS } from "../src/editorRuntimePart/EditorRuntimePart.tsx";
 import { EDITOR_HOST_PROTOCOL, type HostToRuntimeMessage, type RuntimeLayoutEnded, type RuntimeToHostMessage } from "../src/editorRuntimePart/runtimeToHostProtocol.ts";
+import { RTB_MANTINE_TEMPLATE_CATEGORIES } from "./support/rtbMantineTemplates.ts";
 
 export let test_feature_LC_demo_links: any;
 export let test_feature_M_moveable: any;
@@ -18,17 +19,19 @@ const APP = "/packages/sample-app-react/index.html";
 /** The 1st load: the SW installs, maybe downloads */
 const BOOT_TIMEOUT = 90_000;
 
-/** `ready`, w/ the templates of sample-app-react (cf. rtb-mantine) */
+/** `ready`, w/ the templates and the property descriptors of sample-app-react (cf. rtb-mantine) */
 const READY = {
-    protocol: EDITOR_HOST_PROTOCOL, type: "ready", templateCategories: [
-        {
-            categoryId: "button", label: "Button1", templates: [
-                { templateShortId: "Button_Basic", label: "Button_Basic" }, { templateShortId: "Button_Gradient", label: "With gradient" },
-                { templateShortId: "Buttons_Variants", label: "Buttons_Variants" },
-            ],
+    protocol: EDITOR_HOST_PROTOCOL, type: "ready", templateCategories: RTB_MANTINE_TEMPLATE_CATEGORIES,
+    componentDescriptors: {
+        Button: {
+            tag: "Button", properties: {
+                variant: { enum: ["default", "filled", "gradient", "light", "outline", "subtle", "transparent", "white"], default: "filled" },
+                color: { type: "string", default: "blue", editor: "color" },
+                size: { type: "string", default: "sm", editor: "size" },
+                radius: { type: ["string", "number"], default: "md", editor: "size" },
+            },
         },
-        { categoryId: "checkbox", label: "Checkbox1", templates: [] },
-    ],
+    },
 };
 
 /** The screen was loaded (the page has no title, cf. `feature_M_main`): its container, w/ something in it; no error */
@@ -179,8 +182,8 @@ test.describe("ERP_EditorRuntimePart", () => {
             (await received()).filter((m): m is Extract<RuntimeToHostMessage, { type: T }> => m.type === type);
         const lastIds = async () => (await ofType("selectionChanged")).map(m => m.ids).at(-1);
         const target = (text: string) => frame.locator(`.${TARGET_CLASS}`).filter({ hasText: text });
-        const button3 = { reason: "duplicateName", tag: "Button", name: "Button3", count: 2 } as const;
-        const noId = { reason: "noName", tag: "div" } as const;
+        const button3 = { reason: "duplicateName", tag: "Button", name: "Button3", count: 2, index: 0 } as const;
+        const noId = { reason: "noName", tag: "div", count: 1, index: 0 } as const;
 
         // GIVEN
         await focusFrame(page);

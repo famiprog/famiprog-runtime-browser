@@ -18,7 +18,8 @@
         "react-selecto": "^1.26.3"
     },
     "devDependencies": {
-        "@playwright/test": "^1.65.2"
+        "@playwright/test": "^1.65.2",
+        "@types/json-schema": "^7.0.15"
     },
     "vendorBundle": {
         "extraSpecifiers": [

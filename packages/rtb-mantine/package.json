@@ -11,11 +11,12 @@
         "generate-featurebook-ts": "generate-featurebook-ts src/featurebookTs/root.ts"
     },
     "scripts/comments": {
-        "preview-in-vscode": "Local only (needs the famiprog-spec repo as a sibling of famiprog-runtime-browser). Serves the Add modal of VS Code (@famiprog/webview-add-ui-app), bundled; its dist/ must be built: `npm run build` in it. Its previews (iframes) load http://127.0.0.1:5500/famiprog-runtime-browser/packages/rtb-mantine/... (hardcoded) => serve the parent of famiprog-runtime-browser at :5500, e.g. VS Code Live Server."
+        "preview-in-vscode": "Local only (needs the famiprog-spec repo as a sibling of famiprog-runtime-browser). Serves the Add modal of VS Code (@famiprog/webview-add-ui-app), bundled; its dist/ must be built: `npm run build` in it. Its previews (iframes) load http://127.0.0.1:5181/packages/sample-app-react/... (hardcoded) => serve famiprog-runtime-browser at :5181, i.e. `yarn serve-sample-app` in famiprog-vscode2/webview."
     },
     "dependencies": {
+        "@famiprog/rtb-react": "^0.1.0",
         "@mantine/core": "^9.9.1",
-        "@famiprog/rtb-react": "^0.1.0"
+        "@phosphor-icons/react": "^2.1.10"
     },
     "vendorBundle": {
         "assets": [

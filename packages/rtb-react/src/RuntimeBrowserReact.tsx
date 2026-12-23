@@ -4,7 +4,7 @@ import { ErrorBoundary, errorText, toError } from "./ErrorBoundary.tsx";
 import { DEFAULT_EDIT_SCREENS_DIR, EDIT_SCREEN_COMP_PARAM, EDIT_SCREEN_FILE_PARAM, loadEditScreen } from "./editorRuntimePart/editScreen.ts";
 import { EditorRuntimePart, type EditorRuntimePartProps } from "./editorRuntimePart/EditorRuntimePart.tsx";
 import { TemplateRuntimePart } from "./editorRuntimePart/TemplateRuntimePart.tsx";
-import { Template, TemplateCategory } from "./editorRuntimePart/runtimeToHostProtocol.ts";
+import type { ComponentDescriptor, ComponentDescriptors, Template, TemplateCategory } from "./editorRuntimePart/runtimeToHostProtocol.ts";
 
 const TEMPLATE_ID_PARAM = "templateId";
 
@@ -19,6 +19,8 @@ export class RuntimeBrowserReact {
     static editorComponent?: ComponentType<EditorRuntimePartProps>;
 
     static templateCategories: TemplateCategory[] = [];
+
+    static componentDescriptors: ComponentDescriptors = {};
 
     /**
      * E.g. button.Button_Basic -> ...
@@ -100,5 +102,13 @@ export class RuntimeBrowserReact {
             category.templates.push(template);
         }
         this.templates[`${categoryId}.${template.templateShortId}`] = component;
+    }
+
+    static addComponentDescriptor(componentDescriptor: ComponentDescriptor) {
+        const { tag } = componentDescriptor;
+        if (this.componentDescriptors[tag]) {
+            throw new Error(`addComponentDescriptor(): already registered for tag "${tag}"`);
+        }
+        this.componentDescriptors[tag] = componentDescriptor;
     }
 }

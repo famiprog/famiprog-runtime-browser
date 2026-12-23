@@ -16,6 +16,7 @@ export interface ExampleSourceMessage {
     type: "rtbExampleSource";
     example: string;
     source: string | undefined;
+    imports: string | undefined;
 }
 
 /** Renders one example; if in a frame: posts its source code to the parent. */
@@ -24,7 +25,7 @@ function Example({ name, Component }: { name: string, Component: FC }) {
         if (window.parent === window) {
             return;
         }
-        const message: ExampleSourceMessage = { type: "rtbExampleSource", example: name, source: sourceOf(Component)?.text };
+        const message: ExampleSourceMessage = { type: "rtbExampleSource", example: name, source: sourceOf(Component)?.text, imports: sourceOf(Component)?.imports };
         // "*": the source code is not secret; the parent filters by `event.source`
         window.parent.postMessage(message, "*");
     }, [name, Component]);

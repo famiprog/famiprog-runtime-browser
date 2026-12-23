@@ -20,9 +20,11 @@ export interface TemplateRuntimePartProps {
 export function TemplateRuntimePart({ templateId, component: Template }: TemplateRuntimePartProps) {
     useEffect(() => {
         if (window.parent !== window) {
-            const source = (Template as unknown as Record<string, { text: string } | undefined>)[KEEP_SOURCE_KEY]?.text;
+            const kept = (Template as unknown as Record<string, { text: string, imports: string } | undefined>)[KEEP_SOURCE_KEY];
             // "*": the source code is not secret; the host filters by `event.source`
-            window.parent.postMessage({ protocol: EDITOR_HOST_PROTOCOL, type: "templateSource", templateId, source } satisfies RuntimeTemplateSource, "*");
+            window.parent.postMessage({
+                protocol: EDITOR_HOST_PROTOCOL, type: "templateSource", templateId, source: kept?.text, imports: kept?.imports,
+            } satisfies RuntimeTemplateSource, "*");
         }
     }, [templateId, Template]);
     return <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "100vh" }}>
