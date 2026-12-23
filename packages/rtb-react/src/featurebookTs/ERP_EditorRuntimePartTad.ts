@@ -46,8 +46,10 @@ export class ERP_EditorRuntimePartTad {
 
     /**
      * Errors (path outside the dir, missing extension, module w/ compile errors, missing export...) don't crash the page:
-     * they are displayed (message + stack, in red) inside `editorComponent`, in place of the screen.
-     * Idem for errors while rendering the component (e.g. `Button is not defined`, because not imported).
+     * they are displayed (message + stack, in red) in place of the screen, by `RuntimeBrowserReact.runEditorOrMain()` (=> `editorComponent`
+     * is not rendered, and the host gets no `ready`), and logged in the console.
+     * Idem for errors while rendering the component (e.g. `Button is not defined`, because not imported); but these are displayed inside
+     * `editorComponent` (=> still mounted; the mode reported: unknown).
      */
     @Scenario
     feature_ERR_errors_displayed() {

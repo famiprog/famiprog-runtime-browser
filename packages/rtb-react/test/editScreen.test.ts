@@ -24,12 +24,10 @@ test.describe("editScreen", () => {
         expect(() => editScreenUrl("src/Screen1", "./", PAGE)).toThrow(/the extension is mandatory/);
     });
 
-    test_loadEditScreen_comp_required = test("loadEditScreen(): w/o comp => error (no auto choice)", async () => {
+    test_loadEditScreen_comp_required = test("loadEditScreen(): w/o comp => throws (no auto choice)", async () => {
         new ERP_EditorRuntimePartTad().feature_LC_load_component();
         for (const comp of [null, undefined, ""]) {
-            const editScreen = await loadEditScreen("src/screens/Screen1.tsx", comp, "./", PAGE);
-            expect(editScreen.screen).toBeUndefined();
-            expect(editScreen.error?.message).toMatch(/editScreenComp=\.\.\. is missing/);
+            await expect(loadEditScreen("src/screens/Screen1.tsx", comp, "./", PAGE)).rejects.toThrow(/editScreenComp=\.\.\. is missing/);
         }
     });
 });

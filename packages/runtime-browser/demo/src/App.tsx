@@ -29,6 +29,8 @@ function CounterSource() {
     }
     return <>
         <p>Source of <code>Counter</code>, kept by <code>@keepSource</code>: <code data-testid="counter-source-location">{source.url}:{source.line}</code></p>
+        <p>The imports of its file:</p>
+        <pre data-testid="counter-source-imports" style={{ background: '#f4f4f4', padding: 8 }}>{source.imports}</pre>
         <pre data-testid="counter-source" style={{ background: '#f4f4f4', padding: 8 }}>{source.text}</pre>
     </>;
 }

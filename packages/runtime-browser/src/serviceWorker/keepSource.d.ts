@@ -12,6 +12,8 @@ export interface KeptSource {
     line: number;
     /** from the declaration (incl. `export`) to its end, w/o the comment before it; as served (e.g. w/ CRLF) */
     text: string;
+    /** all the top-level import statements of the file, as written, joined by "\n"; "" if none. 1 string per file, shared by its marked functions */
+    imports: string;
 }
 
 /** `undefined` if not marked w/ `@keepSource` (or not transpiled by our SW) */

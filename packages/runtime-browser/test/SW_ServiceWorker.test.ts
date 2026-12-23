@@ -108,7 +108,8 @@ test.describe("SW_ServiceWorker", () => {
      *   * `src/App.tsx`: only `Counter` is marked, by a comment `/** @keepSource ... *\/` before it (w/ non-ASCII text);
      *   * `src/keepSourceClasses.ts`: a marked class; methods marked individually (instance, static, a getter)
      * * WHEN the page is opened
-     * * THEN1 (per function) the page shows the original source of `Counter` (TS types, the comment inside; w/o the marker comment) and its location
+     * * THEN1 (per function) the page shows the original source of `Counter` (TS types, the comment inside; w/o the marker comment), its location,
+     *   and the imports of its file
      * * WHEN2 the page imports these files (the instances already loaded, or loaded now), and calls `sourceOf()` on their exports / methods
      * * THEN2 (whole file) the functions, the class and its methods of `hello.ts` have their source, w/ URL and line; not:
      *   the other exports (a string), the getter
@@ -127,6 +128,7 @@ test.describe("SW_ServiceWorker", () => {
         // THEN1
         await expect(page.getByTestId("counter-source")).toHaveText(/^function Counter\(\{ label, step = 1 \}: CounterProps\) \{\r?\n    \/\/ This comment will be seen in the browser\r?\n    const \[count, setCount\] = useState<number>\(0\);[\s\S]*\n\}$/);
         await expect(page.getByTestId("counter-source-location")).toHaveText(/\/demo\/src\/App\.tsx:12$/);
+        await expect(page.getByTestId("counter-source-imports")).toHaveText(/^import \{ StrictMode, useState \} from 'react'\r?\nimport \{ createRoot \} from 'react-dom\/client'\r?\nimport \{ sourceOf \} from '\.\.\/\.\.\/src\/serviceWorker\/keepSource\.js'\r?\nimport \{ DEFAULT_NAME, hello \} from '\.\/hello\.ts'$/);
 
         // WHEN2
         const result = await page.evaluate(async () => {
@@ -164,13 +166,13 @@ test.describe("SW_ServiceWorker", () => {
         // THEN2
         expect(result.hello).toEqual({
             DEFAULT_NAME: null,
-            hello: { url, line: 8, text: "export function hello(name: string): string {\n    const message: string = `Hello ${name}!`;\n    console.log(message);\n    return message;\n}" },
-            shout: { url, line: 14, text: "export const shout = (name: string): string => hello(name).toUpperCase();" },
-            Greeter: { url, line: 16, text: expect.stringMatching(/^export class Greeter \{\n[\s\S]*\n\}$/) },
+            hello: { url, line: 8, text: "export function hello(name: string): string {\n    const message: string = `Hello ${name}!`;\n    console.log(message);\n    return message;\n}", imports: "" },
+            shout: { url, line: 14, text: "export const shout = (name: string): string => hello(name).toUpperCase();", imports: "" },
+            Greeter: { url, line: 16, text: expect.stringMatching(/^export class Greeter \{\n[\s\S]*\n\}$/), imports: "" },
         });
         expect(result.helloMethods).toEqual({
-            greet: { url, line: 19, text: "greet(): string {\n        return hello(this.name);\n    }" },
-            create: { url, line: 23, text: "static create(): Greeter {\n        return new Greeter(DEFAULT_NAME);\n    }" },
+            greet: { url, line: 19, text: "greet(): string {\n        return hello(this.name);\n    }", imports: "" },
+            create: { url, line: 23, text: "static create(): Greeter {\n        return new Greeter(DEFAULT_NAME);\n    }", imports: "" },
             upperName: null,
         });
         // THEN3
@@ -178,11 +180,11 @@ test.describe("SW_ServiceWorker", () => {
         // THEN4
         const classesUrl = expect.stringMatching(/\/demo\/src\/keepSourceClasses\.ts$/);
         expect(result.classes).toEqual({
-            MarkedClass: { url: classesUrl, line: 5, text: "export class MarkedClass {\n    notMarked(): number {\n        return 1;\n    }\n}" },
+            MarkedClass: { url: classesUrl, line: 5, text: "export class MarkedClass {\n    notMarked(): number {\n        return 1;\n    }\n}", imports: "" },
             "MarkedClass.notMarked": null,
             ClassWithMarkedMethods: null,
-            "ClassWithMarkedMethods.marked": { url: classesUrl, line: 17, text: "marked(): string {\n        return \"marked\";\n    }" },
-            "ClassWithMarkedMethods.staticMarked": { url: classesUrl, line: 22, text: "static staticMarked(): string {\n        return \"static\";\n    }" },
+            "ClassWithMarkedMethods.marked": { url: classesUrl, line: 17, text: "marked(): string {\n        return \"marked\";\n    }", imports: "" },
+            "ClassWithMarkedMethods.staticMarked": { url: classesUrl, line: 22, text: "static staticMarked(): string {\n        return \"static\";\n    }", imports: "" },
             "ClassWithMarkedMethods.notMarked": null,
             "ClassWithMarkedMethods.value": null,
         });

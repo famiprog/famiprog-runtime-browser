@@ -60,8 +60,20 @@ export function cacheKeyOf({ packageJson, cdn, esbuildOptions }: Pick<EnsureVend
     }));
 }
 
-/** If not in cache, or the input changed (=> other key): bundles and stores in cache. */
-export async function ensureVendorBundle({ packageJson, dirUrl, cdn = DEFAULT_CDN, esbuildOptions, rebundle = false, onRequest = () => { } }: EnsureVendorBundleOptions): Promise<{ fromCache: boolean; meta: VendorBundleMeta }> {
+/**
+ * If not in cache, or the input changed (=> other key): bundles and stores in cache.
+ *
+ * The cache is shared by all the pages of the origin (e.g. an app + the preview iframes of another one, all on the same Live Server);
+ * each one has its bundle under its own `dirUrl` => a rebundle replaces only the entries under `dirUrl`. Several pages w/ the same
+ * `dirUrl` at the same time (e.g. 3 preview iframes): a lock (Web Locks API; same origin: tabs, iframes, workers) => one bundles,
+ * the others wait, then find it in the cache.
+ */
+export async function ensureVendorBundle(options: EnsureVendorBundleOptions): Promise<{ fromCache: boolean; meta: VendorBundleMeta }> {
+    return await navigator.locks.request(`${CACHE_NAME}:${options.dirUrl.href}`, () => ensureVendorBundleLocked(options));
+}
+
+/** Cf. `ensureVendorBundle()`: while holding the lock of `dirUrl`. */
+async function ensureVendorBundleLocked({ packageJson, dirUrl, cdn = DEFAULT_CDN, esbuildOptions, rebundle = false, onRequest = () => { } }: EnsureVendorBundleOptions): Promise<{ fromCache: boolean; meta: VendorBundleMeta }> {
     const key = await cacheKeyOf({ packageJson, cdn, esbuildOptions });
     const metaUrl = new URL(META, dirUrl);
     const cached = await (await (await caches.open(CACHE_NAME)).match(metaUrl))?.json() as VendorBundleMeta | undefined;
@@ -85,9 +97,9 @@ export async function ensureVendorBundle({ packageJson, dirUrl, cdn = DEFAULT_CD
     for (const o of overrides) console.info(`vendor bundle: version overridden w/ the app's one (to avoid duplicates) ${o}`);
     for (const d of duplicates) console.warn(`vendor bundle: duplicated package (several versions bundled) ${d}`);
 
-    // Fresh cache; meta last => an interrupted build is not taken as complete
-    await caches.delete(CACHE_NAME);
+    // Fresh dir (the other dirs: the bundles of other pages => kept); meta last => an interrupted build is not taken as complete
     const cache = await caches.open(CACHE_NAME);
+    await Promise.all((await cache.keys()).filter(request => request.url.startsWith(dirUrl.href)).map(request => cache.delete(request)));
     await Promise.all(files.map(f => cache.put(new URL(f.path, dirUrl), new Response(f.contents as Uint8Array<ArrayBuffer> /* esbuild: not shared memory */, { headers: { "Content-Type": contentType(f.path) } }))));
     const meta: VendorBundleMeta = { key, date: new Date().toISOString(), files: files.length, requests, seconds: Math.round((performance.now() - start) / 1000), duplicates, overrides };
     await cache.put(metaUrl, new Response(JSON.stringify(meta), { headers: { "Content-Type": "application/json" } }));

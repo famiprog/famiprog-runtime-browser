@@ -10,7 +10,8 @@
 //   arrow function properties (created per instance).
 //
 // When transpiling (serviceWorker.js), `keepSourceSuffix()` returns code to append to the module; it attaches
-// `{ url, line, text }` to each marked function / class / method. Read it w/ `sourceOf(fn)`.
+// `{ url, line, text, imports }` to each marked function / class / method. Read it w/ `sourceOf(fn)`. `imports` (the
+// file's import statements): 1 string per module, shared by all its marked functions (not repeated in the generated code).
 //
 // No dependency on SWC here (its `parse()` is passed in) => the page can import `sourceOf()` w/o loading SWC.
 
@@ -19,9 +20,13 @@ export const KEEP_SOURCE = "@keepSource";
 /** The property (non enumerable) holding `KeptSource` on functions. Prefer `sourceOf()` */
 export const SOURCE_KEY = "__famiprog_keepSource";
 
+/** In the generated code: the module-level const holding `KeptSource.imports` */
+const IMPORTS_VAR = "__famiprog_keepSource_imports";
+
 /**
- * @typedef {{ url: string; line: number; text: string }} KeptSource
- *   `line`: 1-based, in the original file; `text`: from the declaration (incl. `export`) to its end, w/o the comment before it
+ * @typedef {{ url: string; line: number; text: string; imports: string }} KeptSource
+ *   `line`: 1-based, in the original file; `text`: from the declaration (incl. `export`) to its end, w/o the comment before it;
+ *   `imports`: all the top-level import statements of the file, as written, joined by "\n"; "" if none
  */
 
 /**
@@ -65,7 +70,9 @@ export async function keepSourceSuffix(original, url, parse, tsx) {
         const start = span.start - base;
         /** @type {KeptSource} */
         const source = { url, line: lineAt(bytes, start), text: textOf(start, span.end - base) };
-        suffix += `Object.defineProperty(${target}, ${JSON.stringify(SOURCE_KEY)}, { value: ${JSON.stringify(source)} });\n`;
+        // `imports`: the shared const, not a copy per function
+        const value = JSON.stringify(source).slice(0, -1) + `, "imports": ${IMPORTS_VAR}}`;
+        suffix += `Object.defineProperty(${target}, ${JSON.stringify(SOURCE_KEY)}, { value: ${value} });\n`;
     };
     /** Between 2 top-level items, or 2 class members: only whitespace and comments => the marker is in a comment */
     const markedBetween = (previousEnd, span) => wholeFile || textOf(previousEnd - base, span.start - base).includes(KEEP_SOURCE);
@@ -93,7 +100,10 @@ export async function keepSourceSuffix(original, url, parse, tsx) {
         }
     }
 
-    return suffix && "\n" + suffix; // "\n": the transpiled code may not end w/ one
+    if (!suffix) return "";
+    const imports = items.filter(item => item.type === "ImportDeclaration")
+        .map(item => textOf(item.span.start - base, item.span.end - base)).join("\n");
+    return `\nconst ${IMPORTS_VAR} = ${JSON.stringify(imports)};\n` + suffix; // "\n": the transpiled code may not end w/ one
 }
 
 /**

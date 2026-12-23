@@ -12,13 +12,12 @@ import type { ComponentType } from "react";
 // AND under the dir (=> no "../", no "/..."; the same origin may serve other apps, e.g. Live Server serves the whole workspace).
 // The check is done on the parsed URL, which has already normalized "..", "%2e%2e", "\" => no need to validate the path itself.
 
-/**
- * `screen` or `error`. `id`: the path from the URL, e.g. "src/MainScreen.tsx". `exportName`: the export of the screen, e.g. "default",
- * "MainScreen"; known only if found
- */
-export type EditScreen =
-    | { id: string; exportName: string; screen: ComponentType; error?: undefined }
-    | { id: string; exportName?: string; screen?: undefined; error: Error };
+/** `id`: the path from the URL, e.g. "src/MainScreen.tsx". `exportName`: the export of the screen, e.g. "default", "MainScreen" */
+export interface EditScreen {
+    id: string;
+    exportName: string;
+    screen: ComponentType;
+}
 
 export const EDIT_SCREEN_FILE_PARAM = "editScreenFile";
 export const EDIT_SCREEN_COMP_PARAM = "editScreenComp";
@@ -50,29 +49,22 @@ export function editScreenUrl(path: string, dir = DEFAULT_EDIT_SCREENS_DIR, page
 /**
  * `comp`: the export to edit (mandatory). N.B. `export default class Screen2A` exports only "default" (not "Screen2A") => `comp` should
  * be "default".
- * Never throws: errors (missing comp, path outside the dir, module w/ compile errors, missing export...) => `{ error }`, for the editor to show
+ * Throws (missing comp, path outside the dir, module w/ compile errors, missing export...) => shown by `RuntimeBrowserReact.runEditorOrMain()`
  */
 export async function loadEditScreen(id: string, comp: string | null | undefined, dir = DEFAULT_EDIT_SCREENS_DIR, pageUrl = document.baseURI): Promise<EditScreen> {
-    let exportName: string | undefined;
-    try {
-        if (!comp) {
-            throw new Error(`?${EDIT_SCREEN_COMP_PARAM}=... is missing: the export of "${id}" to edit, e.g. "default"`);
-        }
-        const url = editScreenUrl(id, dir, pageUrl);
-        const module = await import(/* @vite-ignore */ url.href);
-        // `in`: a module namespace object has no prototype => e.g. "constructor" is not found
-        if (!(comp in module)) {
-            throw new Error(`The module of "${id}" doesn't export "${comp}"`);
-        }
-        exportName = comp;
-        const screen = module[exportName];
-        // A function component or a class component. Not (yet) supported: `memo()`, `forwardRef()` (objects)
-        if (typeof screen !== "function") {
-            throw new Error(`The export "${exportName}" of the module of "${id}" is not a component (function or class)`);
-        }
-        return { id, exportName, screen };
-    } catch (e) {
-        console.error(e);
-        return { id, exportName, error: e instanceof Error ? e : new Error(String(e)) };
+    if (!comp) {
+        throw new Error(`?${EDIT_SCREEN_COMP_PARAM}=... is missing: the export of "${id}" to edit, e.g. "default"`);
     }
+    const url = editScreenUrl(id, dir, pageUrl);
+    const module = await import(/* @vite-ignore */ url.href);
+    // `in`: a module namespace object has no prototype => e.g. "constructor" is not found
+    if (!(comp in module)) {
+        throw new Error(`The module of "${id}" doesn't export "${comp}"`);
+    }
+    const screen = module[comp];
+    // A function component or a class component. Not (yet) supported: `memo()`, `forwardRef()` (objects)
+    if (typeof screen !== "function") {
+        throw new Error(`The export "${comp}" of the module of "${id}" is not a component (function or class)`);
+    }
+    return { id, exportName: comp, screen };
 }

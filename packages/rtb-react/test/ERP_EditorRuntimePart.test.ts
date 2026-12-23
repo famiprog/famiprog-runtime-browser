@@ -18,6 +18,19 @@ const APP = "/packages/sample-app-react/index.html";
 /** The 1st load: the SW installs, maybe downloads */
 const BOOT_TIMEOUT = 90_000;
 
+/** `ready`, w/ the templates of sample-app-react (cf. rtb-mantine) */
+const READY = {
+    protocol: EDITOR_HOST_PROTOCOL, type: "ready", templateCategories: [
+        {
+            categoryId: "button", label: "Button1", templates: [
+                { templateShortId: "Button_Basic", label: "Button_Basic" }, { templateShortId: "Button_Gradient", label: "With gradient" },
+                { templateShortId: "Buttons_Variants", label: "Buttons_Variants" },
+            ],
+        },
+        { categoryId: "checkbox", label: "Checkbox1", templates: [] },
+    ],
+};
+
 /** The screen was loaded (the page has no title, cf. `feature_M_main`): its container, w/ something in it; no error */
 async function expectScreenLoaded(page: Page) {
     await expect(page.locator(`.${SCREEN_CLASS} > *`).first()).toBeVisible({ timeout: BOOT_TIMEOUT });
@@ -129,7 +142,7 @@ test.describe("ERP_EditorRuntimePart", () => {
         const target = (text: string) => frame.locator(`.${TARGET_CLASS}`).filter({ hasText: text });
 
         // THEN
-        await expect.poll(async () => (await received()).filter(m => m.type === "ready")).toEqual([{ protocol: EDITOR_HOST_PROTOCOL, type: "ready" }]);
+        await expect.poll(async () => (await received()).filter(m => m.type === "ready")).toEqual([READY]);
 
         // WHEN
         await sendToRuntime({ protocol: EDITOR_HOST_PROTOCOL, type: "select", ids: ["Button2"] });
@@ -235,7 +248,7 @@ test.describe("ERP_EditorRuntimePart", () => {
      */
     test_feature_M_mode = test("feature_M_main: the mode, reported to the host", async ({ page }) => {
         new ERP_EditorRuntimePartTad().feature_M_main();
-        const ready = { protocol: EDITOR_HOST_PROTOCOL, type: "ready" };
+        const ready = READY;
 
         // WHEN
         let host = await openInHost(page, "?editScreenFile=src/screens/Screen2.tsx&editScreenComp=default");

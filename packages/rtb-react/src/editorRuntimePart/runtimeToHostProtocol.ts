@@ -9,9 +9,37 @@ interface EditorHostMessageBase {
     protocol: typeof EDITOR_HOST_PROTOCOL;
 }
 
+export interface TemplateCategory {
+    /** E.g. button */
+    categoryId: string;
+    /** E.g. Button */
+    label: string;
+    templates: Template[];
+}
+
+export interface Template {
+    /** E.g. basic */
+    templateShortId: string;
+    /** E.g. Filled */
+    label: string;
+}
+
 /** Runtime -> host: the page is loaded (also after each reload) => the host answers w/ `HostSelect`, the current selection */
 export interface RuntimeReady extends EditorHostMessageBase {
     type: "ready";
+    templateCategories: TemplateCategory[];
+}
+
+/**
+ * Runtime -> host, in template mode (`?templateId=...`, cf. `RTB_RuntimeBrowserReactTad.feature_BOOT`): the source of the shown template, e.g. for the
+ * `Add` modal of the host (cf. `UI_ADD_UiEditor_add_buttonTad.feature_CC_categories_and_cards`). Once rendered
+ */
+export interface RuntimeTemplateSource extends EditorHostMessageBase {
+    type: "templateSource";
+    /** E.g. `button.basic` */
+    templateId: string;
+    /** The source of the template's component (cf. `@keepSource`); `undefined` if not kept */
+    source: string | undefined;
 }
 
 /** Runtime -> host: the user changed the selection in the page */
@@ -119,7 +147,7 @@ export interface HostSelect extends EditorHostMessageBase {
 
 // please always use these messages w/ `satisfies ...`; to have navigation from here w/ CTRL + click
 export type RuntimeToHostMessage = RuntimeReady | RuntimeSelectionChanged | RuntimeModeChanged | RuntimeIllegalSelectAttempt | RuntimeLayoutStarted | RuntimeLayoutEnded
-    | RuntimeKeyDown;
+    | RuntimeKeyDown | RuntimeTemplateSource;
 // idem; however CTRL + click won't work, being inter project w/ import via node_modules; but at least findable w/ a normal search
 export type HostToRuntimeMessage = HostSelect | HostSetLayout | HostMoveResizeWindow;
 

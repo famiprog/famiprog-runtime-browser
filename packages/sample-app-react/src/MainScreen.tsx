@@ -1,4 +1,5 @@
 import { Button, Divider } from '@mantine/core';
+import { RuntimeBrowserReact } from '@famiprog/rtb-react';
 import { DemoKeepSource } from './DemoKeepSource.tsx';
 
 /**
@@ -13,11 +14,27 @@ const EDIT_LINKS: [link: string, description: string][] = [
         "a class. N.B. `export default class Screen2A` => its export is named \"default\", not \"Screen2A\". Ids (`data-compName`), linking the elements to the host (e.g. the VS Code extension); illegal elements (duplicate id, no id)"],
 ];
 
+/**
+ * Template mode links, cf. `(RTB/BOOT)`: the registered templates (e.g. by rtb-mantine), + an unknown one (=> the error is shown).
+ * Computed at render => templates registered after this module was loaded are listed too
+ */
+function templateLinks(): [link: string, description: string][] {
+    return [
+        ...RuntimeBrowserReact.templateCategories.flatMap(category => category.templates.map(template =>
+            [`?templateId=${category.categoryId}.${template.templateShortId}`, `${category.label} / ${template.label}`] as [string, string])),
+        ["?templateId=button.nope", "unknown template => error, w/ the available ones"],
+    ];
+}
+
 export function MainScreen() {
     return <>
         Editor mode links:
         <ul>
             {EDIT_LINKS.map(([link, description]) => <li key={link}><a href={link}>{link}</a> — {description}</li>)}
+        </ul>
+        Template mode links:
+        <ul>
+            {templateLinks().map(([link, description]) => <li key={link}><a href={link}>{link}</a> — {description}</li>)}
         </ul>
         <Divider my="md" />
         <Button>Hello world!</Button>

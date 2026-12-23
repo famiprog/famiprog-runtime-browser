@@ -1,5 +1,5 @@
 import { Scenario, testedBy } from "@famiprog/dummy-tad-annotations";
-import type { test_feature_BOOT } from "../../test/RTB_RuntimeBrowserReact.test";
+import type { test_feature_BOOT, test_feature_BOOT_template_mode, test_feature_BOOT_template_source } from "../../test/RTB_RuntimeBrowserReact.test";
 import type { test_editScreenUrl_security } from "../../test/editScreen.test";
 
 export class RTB_RuntimeBrowserReactTad {
@@ -15,17 +15,25 @@ export class RTB_RuntimeBrowserReactTad {
      * `RuntimeBrowserReact.runEditorOrMain()` doesn't run `Main` at all (the app may not compile while the screen is being edited).
      * Uses `RuntimeBrowserReact.editorComponent` (by default `EditorRuntimePart`, overridable).
      * Arg `editScreensDir = false` => editor mode disabled.
+     * 
+     * Template mode: if `?templateId=button.Button_Basic`, then that registered template component is rendered. This is meant for the
+     * `(UI_ADD)`. Templates are registered w/ `RuntimeBrowserReact.addTemplateCategory()` / `addTemplate()` (e.g. by rtb-mantine). `Main` is not
+     * run either. Unknown template => an error, listing the available ones. The template is centered in the page; in an iframe, the page posts
+     * its source (cf. `@keepSource`) to the host (`RuntimeTemplateSource`, cf. `runtimeToHostProtocol.ts`).
      *
      * ## Demo
      *
      * ```sh
      * yarn demo
-     * # click "sample-app-react", then the links of the page (e.g. ?editScreenFile=src/DemoKeepSource.tsx&editScreenComp=DemoKeepSource)
+     * # click "sample-app-react", then the links of the page (e.g. ?editScreenFile=src/DemoKeepSource.tsx&editScreenComp=DemoKeepSource,
+     * # ?templateId=button.Button_Basic)
      * ```
      */
     @Scenario
     feature_BOOT() {
         testedBy<typeof test_feature_BOOT>();
+        testedBy<typeof test_feature_BOOT_template_mode>();
+        testedBy<typeof test_feature_BOOT_template_source>();
     }
 
     /**

@@ -8,8 +8,10 @@ import {
 import { MoveableSelectoLayer } from "./MoveableSelectoLayer.tsx";
 import type { LayoutChange, LayoutOperation, LayoutTarget, MoveResizeLayerProps } from "./MoveResizeLayer.ts";
 import { idsOf, illegalOf, targetsOf } from "./selectionIds.ts";
+import { RuntimeBrowserReact } from "../RuntimeBrowserReact.tsx";
+import { ErrorBoundary } from "../ErrorBoundary.tsx";
 
-/** On the container of the edited screen (or of its error). Present => the screen was loaded (or failed to) */
+/** On the container of the edited screen (or of its render error). Present => the screen was loaded */
 export const SCREEN_CLASS = "rtb-editor-screen";
 /** On the root element of the edited screen, in mode `RAD Editor`: the area where the elements are moved / resized */
 export const AREA_CLASS = "rtb-editor-area";
@@ -36,15 +38,6 @@ interface EditorRuntimePartState {
 /** Forwarded to the host while its move / resize window is open, cf. `RuntimeKeyDown` */
 const FORWARDED_KEYS: ReadonlyArray<RuntimeKeyDown["key"]> = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Enter", "Escape"];
 
-/**
- * Message + stack. Chrome: `stack` starts w/ the message. Firefox: `stack` w/o the message, and "" for a failed dynamic import
- * (=> `stack ?? message` showed nothing)
- */
-export function errorText(e: Error) {
-    const message = String(e);
-    return !e.stack ? message : e.stack.startsWith(message) ? e.stack : message + "\n" + e.stack;
-}
-
 function isClassComponent(c: ComponentType): c is ComponentClass {
     return !!c.prototype?.isReactComponent;
 }
@@ -69,28 +62,6 @@ function tagOf(type: unknown): string {
 }
 
 type ElementProps = { className?: string, style?: CSSProperties, children?: ReactNode, [ID_PROP]?: unknown };
-
-interface ScreenErrorBoundaryProps {
-    renderError: (error: Error) => ReactNode;
-    children: ReactNode;
-}
-
-/**
- * An error while rendering the screen (e.g. `Button is not defined`: the module loads, the function fails when called) => `renderError`
- * in place of the screen, as for the load errors. W/o it, React unmounts the whole page. Cf. `ERP_EditorRuntimePartTad.feature_ERR_errors_displayed`.
- */
-class ScreenErrorBoundary extends Component<ScreenErrorBoundaryProps, { error?: Error }> {
-
-    state: { error?: Error } = {};
-
-    static getDerivedStateFromError(error: unknown) {
-        return { error: error instanceof Error ? error : new Error(String(error)) };
-    }
-
-    render() {
-        return this.state.error ? this.props.renderError(this.state.error) : this.props.children;
-    }
-}
 
 /**
  * The part of the editor that runs in the page of the app: renders the edited screen and lets the user select / move / resize
@@ -152,7 +123,7 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
             window.addEventListener("pointermove", this.onWindowPointer, { capture: true });
             window.addEventListener("pointerup", this.onWindowPointer, { capture: true });
             window.addEventListener("keydown", this.onWindowKeyDown);
-            this.postToHost({ protocol: EDITOR_HOST_PROTOCOL, type: "ready" } satisfies RuntimeReady);
+            this.postToHost({ protocol: EDITOR_HOST_PROTOCOL, type: "ready", templateCategories: RuntimeBrowserReact.templateCategories } satisfies RuntimeReady);
         }
         this.mounted = true;
         this.reportMode();
@@ -335,12 +306,11 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
         const { area } = this.state;
         return <>
             <div ref={this.screenContainerRef} className={SCREEN_CLASS}>
-                {editScreen.screen
-                    // keyed: another screen => w/o the error of the previous one
-                    ? <ScreenErrorBoundary key={editScreen.id + "#" + editScreen.exportName} renderError={error => this.renderError(error)}>
-                        {this.renderScreen(editScreen.screen)}
-                    </ScreenErrorBoundary>
-                    : this.renderError(editScreen.error)}
+                {/* Here, and not only the one of the root (cf. `RuntimeBrowserReact.renderInRootComponent()`) => the editor stays mounted (listeners,
+                    mode reported). Keyed: another screen => w/o the error of the previous one */}
+                <ErrorBoundary key={editScreen.id + "#" + editScreen.exportName} renderError={error => this.renderError(error)}>
+                    {this.renderScreen(editScreen.screen)}
+                </ErrorBoundary>
             </div>
             {/* Inside the area => same DOM container (and hence coordinates) as the targets */}
             {area && createPortal(this.renderMoveResizeLayer(area), area)}
@@ -349,7 +319,7 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
 
     protected renderError(error: Error): ReactNode {
         this.setMode(undefined);
-        return <pre style={{ color: "red", whiteSpace: "pre-wrap" }}>{errorText(error)}</pre>;
+        return RuntimeBrowserReact.renderError(error);
     }
 
     protected screenMode(_screen: ComponentType): ScreenMode {

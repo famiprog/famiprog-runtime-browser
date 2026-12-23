@@ -104,7 +104,9 @@ export class SW_ServiceWorkerTad {
      * (`m = () => ...`: created per instance), TS overload signatures (only the implementation).
      * 
      * Via the above, the transpilation adds to those functions (nop for unmarked functions/files): the source code & other stuff. Use w/:
-     * `sourceOf(fn)` => `{ url, line, text }`. E.g. to show the code of an example next to its rendering.
+     * `sourceOf(fn)` => `{ url, line, text, imports }`. E.g. to show the code of an example next to its rendering.
+     * `imports`: all the import statements of the file (not only those used by `fn`); 1 string per file, shared by all
+     * its marked functions.
      * 
      * `fn.toString()` can't: it returns the transpiled code.
      */

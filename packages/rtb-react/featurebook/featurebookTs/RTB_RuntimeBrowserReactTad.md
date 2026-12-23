@@ -27,11 +27,17 @@ Editor mode: if the page is opened w/ `?editScreenFile=...` (cf. `(ERP/LC)`), th
 Uses `RuntimeBrowserReact.editorComponent` (by default `EditorRuntimePart`, overridable).
 Arg `editScreensDir = false` => editor mode disabled.
 
+Template mode: if `?templateId=button.Button_Basic`, then that registered template component is rendered. This is meant for the
+`(UI_ADD)`. Templates are registered w/ `RuntimeBrowserReact.addTemplateCategory()` / `addTemplate()` (e.g. by rtb-mantine). `Main` is not
+run either. Unknown template => an error, listing the available ones. The template is centered in the page; in an iframe, the page posts
+its source (cf. `@keepSource`) to the host (`RuntimeTemplateSource`, cf. `runtimeToHostProtocol.ts`).
+
 ## Demo
 
 ```sh
 yarn demo
-# click "sample-app-react", then the links of the page (e.g. ?editScreenFile=src/DemoKeepSource.tsx&editScreenComp=DemoKeepSource)
+# click "sample-app-react", then the links of the page (e.g. ?editScreenFile=src/DemoKeepSource.tsx&editScreenComp=DemoKeepSource,
+# ?templateId=button.Button_Basic)
 ```
 </td></tr>
 </table>
