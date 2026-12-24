@@ -661,6 +661,11 @@ portfinder@^1.0.28:
     async "^3.2.6"
     debug "^4.3.6"
 
+proxy-compare@^3.0.1:
+  version "3.0.1"
+  resolved "https://registry.yarnpkg.com/proxy-compare/-/proxy-compare-3.0.1.tgz#3262cff3a25a6dedeaa299f6cf2369d6f7588a94"
+  integrity sha512-V9plBAt3qjMlS1+nC8771KNf6oJ12gExvaxnNzN/9yVRLdTv/lc+oJlnSzrdYDAvBfTStPCoiaCOTmTs0adv7Q==
+
 qs@^6.4.0:
   version "6.17.1"
   resolved "https://registry.yarnpkg.com/qs/-/qs-6.17.1.tgz#43ac71d29ca0e9d0eed16a218e35b6cde5628e81"
@@ -902,6 +907,13 @@ use-sidecar@^1.1.3:
   dependencies:
     detect-node-es "^1.1.0"
     tslib "^2.0.0"
+
+valtio@^2.3.2:
+  version "2.3.2"
+  resolved "https://registry.yarnpkg.com/valtio/-/valtio-2.3.2.tgz#0757bf8d9e7dd971d9f559e52df8bed367ddcc86"
+  integrity sha512-YXhWQei9IN/ZDce9rhL3trCq9+vVq8M1gWmKVdP3YSZ2gxsmmNWVbxXwf9yG6ffu/dAvAD91nevg8xirGr4Dhg==
+  dependencies:
+    proxy-compare "^3.0.1"
 
 whatwg-encoding@^2.0.0:
   version "2.0.0"

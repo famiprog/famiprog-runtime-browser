@@ -2,6 +2,8 @@ import { Scenario, testedBy } from "@famiprog/dummy-tad-annotations";
 import type { test_feature_BOOT, test_feature_BOOT_template_mode, test_feature_BOOT_template_source } from "../../test/RTB_RuntimeBrowserReact.test";
 import type { test_feature_M_host_selection } from "../../test/ERP_EditorRuntimePart.test";
 import type { test_editScreenUrl_security } from "../../test/editScreen.test";
+import type { test_class_RC_wrapJsxTree, test_class_RC_wrapReactComponent } from "../../test/RadComponent.test";
+import type { RadComponent } from "../RadComponent.tsx";
 
 export class RTB_RuntimeBrowserReactTad {
 
@@ -58,6 +60,15 @@ export class RTB_RuntimeBrowserReactTad {
     @Scenario
     feature_SEC_security() {
         testedBy<typeof test_editScreenUrl_security>();
+    }
+
+    /**
+     * Cf. {@link RadComponent}
+     */
+    @Scenario
+    class_RC_RadComponent() {
+        testedBy<typeof test_class_RC_wrapReactComponent>();
+        testedBy<typeof test_class_RC_wrapJsxTree>();
     }
 
 }

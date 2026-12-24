@@ -6,6 +6,7 @@ Go to [Featurebook > Index](../FEATUREBOOK.md)
 * [`@Scenario` `feature_BOOT()`](#feature_BOOT)
 * [`@Scenario` `feature_PD_property_descriptors()`](#feature_PD_property_descriptors)
 * [`@Scenario` `feature_SEC_security()`](#feature_SEC_security)
+* [`@Scenario` `class_RC_RadComponent()`](#class_RC_RadComponent)
 
 ## Scenarios
 
@@ -70,5 +71,17 @@ Editor mode: `import(valueFromUrl)` would accept any URL => a link like `?editSc
 * AND under the dir => no `../`, no `/...` (the same origin may serve other apps, e.g. Live Server serves the whole workspace).
 
 The check is done on the parsed URL, which has already normalized `..`, `%2e%2e`, `\` => no need to validate the path itself.
+</td></tr>
+</table>
+
+<a id="class_RC_RadComponent"></a>
+<table>
+<tr><td> 
+
+`@Scenario` `class_RC_RadComponent()`<br />
+</td></tr>
+<tr><td>
+
+Cf. {@link RadComponent}
 </td></tr>
 </table>

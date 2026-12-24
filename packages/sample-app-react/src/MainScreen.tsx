@@ -1,6 +1,7 @@
-import { Button, Divider } from '@mantine/core';
+import { Button, Code, Divider, Text } from '@mantine/core';
 import { RuntimeBrowserReact } from '@famiprog/rtb-react';
 import { DemoKeepSource } from './DemoKeepSource.tsx';
+import { RadComponentDemo } from './RadComponentDemo.tsx';
 
 /**
  * Editor mode links, cf. `(ERP/LC)`. The descriptions are rendered too => visible in the source and in the demo. The mode (cf. `(ERP/MODE)`):
@@ -37,8 +38,10 @@ export function MainScreen() {
             {templateLinks().map(([link, description]) => <li key={link}><a href={link}>{link}</a> — {description}</li>)}
         </ul>
         <Divider my="md" />
-        <Button>Hello world!</Button>
-        <Divider my="md" />
+        <p>Demo <Code>@keepSource</Code></p>
         <DemoKeepSource />
+        <Divider my="md" />
+        <p>Demo <Code>RadComponent</Code></p>
+        <RadComponentDemo />
     </>
 }
