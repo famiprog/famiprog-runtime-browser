@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8" />
+</head>
+
+<body>
+    <div id="root"></div>
+
+    <script src="../runtime-browser/src/esbuildWasm/vendorImportMap.js"></script>
+
+    <script type="module">
+        const { ensureSwInstalledAndDepsBundledAndRun } = await import("../runtime-browser/src/serviceWorker/serviceWorkerBoot.js");
+
+        await ensureSwInstalledAndDepsBundledAndRun({
+            // Dev, in the workspace of famiprog-runtime-browser => the deps from its node_modules (=> rtb-*: their local sources)
+            nodeModules: "../../node_modules/",
+            app: async () => {
+                (await import("@famiprog/rtb-mantine")).RuntimeBrowserMantine;
+                (await import("@famiprog/rtb-react")).RuntimeBrowserReact.runEditorOrMain();
+            },
+        });
+    </script>
+</body>
+
+</html>

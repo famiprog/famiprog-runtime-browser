@@ -7,3 +7,5 @@ export * from "./SliderExamples.tsx";
 export * from "./ChipExamples.tsx";
 export * from "./RatingExamples.tsx";
 export * from "./RuntimeBrowserMantine.tsx";
+export * from "./radComponent/MainComponentBase.tsx";
+export * from "./radComponent/ScreenBase.tsx";

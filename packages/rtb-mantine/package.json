@@ -16,7 +16,9 @@
     "dependencies": {
         "@famiprog/rtb-react": "^0.1.0",
         "@mantine/core": "^9.9.1",
-        "@phosphor-icons/react": "^2.1.10"
+        "@mantine/hooks": "^9.9.1",
+        "@phosphor-icons/react": "^2.1.10",
+        "valtio": "^2.3.2"
     },
     "vendorBundle": {
         "assets": [

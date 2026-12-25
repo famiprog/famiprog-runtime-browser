@@ -1,0 +1,9 @@
+{
+    "name": "@famiprog/rtb-mantine-demo2",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "dependencies": {
+        "@famiprog/rtb-mantine": "^0.1.0"
+    }
+}

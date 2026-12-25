@@ -9,8 +9,6 @@ export class RadComponent<P extends object = object> {
     key!: string;
     reactElement!: ReactElement;
     propsValtio!: P & { hidden?: boolean };
-    parent?: RadComponent<any>;
-    children?: RadComponent<any>[];
 
     wrapReactComponent(ReactComponent: React.ElementType) {
         this.propsValtio = proxy<P>({} as P);
@@ -83,32 +81,19 @@ export class RadComponent<P extends object = object> {
         } as unknown as RadComponent<P>;
     }
 
-    addChild<C extends RadComponent>(child: C, callback?: (newlyAddedChild: C) => void) {
-        const propsValtio = this.propsValtio as unknown as { children: ReactElement[] }
-        if (!propsValtio.children) {
-            propsValtio.children = [];
-        }
-        propsValtio.children.push(ref(child.reactElement));
-
-        if (!this.children) {
-            this.children = [];
-        }
-        this.children.push(child);
-        child.parent = this;
-
-        callback?.(child);
+    /**
+     * Syntactic sugar for adding `ref(child.reactElement)` to `propsValtio[prop]`. If the prop has a single value (e.g. a string or an
+     * element), it's converted to an array first.
+     */
+    addChild(child: RadComponent<any>, prop = "children") {
+        const props = this.propsValtio as Record<string, any>;
+        const value = props[prop] ?? [];
+        // a new array, not `push()`: an array that comes from JSX (e.g. text + elements) is frozen by React (in dev mode)
+        props[prop] = [...(Array.isArray(value) ? value : [value]), ref(child.reactElement)];
     }
 
-    clearChildren() {
-        const propsValtio = this.propsValtio as unknown as { children: ReactElement[] }
-        propsValtio.children = [];
-
-        if (this.children) {
-            for (const child of this.children) {
-                child.parent = undefined;
-            }
-            this.children = [];
-        }
+    clearChildren(prop = "children") {
+        (this.propsValtio as Record<string, any>)[prop] = [];
     }
 
     protected isReactElement(maybeElement: any) {
@@ -157,12 +142,13 @@ export class RadComponent<P extends object = object> {
             } else if (this.isArrayOfReactElements(value)) {
                 const childrenElements2 = value as ReactElement[];
                 const childrenElements3 = [] as ReactElement[];
-                propsValtioCasted[prop] = ref(childrenElements3);
                 for (const child of childrenElements2) {
                     const childComp = new RadComponent().init(child.type);
                     this.convertReactElementsToRadComponents(childComp, child, componentRefs);
-                    childrenElements3.push(childComp.reactElement);
+                    childrenElements3.push(ref(childComp.reactElement));
                 }
+                // `ref()` on each element, not on the array; otherwise: `addChild(..., prop)` wouldn't re-render
+                propsValtioCasted[prop] = childrenElements3;
                 continue;
             }
             propsValtioCasted[prop] = value;
