@@ -1,4 +1,6 @@
 import type { ComponentType } from "react";
+// only the type => still no dependency at runtime
+import type { RadComponentClass } from "../RadComponent.tsx";
 
 // No dependency on react-dom / the editor => also usable (and unit tested) in Node.
 //
@@ -12,11 +14,14 @@ import type { ComponentType } from "react";
 // AND under the dir (=> no "../", no "/..."; the same origin may serve other apps, e.g. Live Server serves the whole workspace).
 // The check is done on the parsed URL, which has already normalized "..", "%2e%2e", "\" => no need to validate the path itself.
 
+/** A React component (function or class), or a subclass of `RadComponent` */
+export type ScreenType = ComponentType | RadComponentClass;
+
 /** `id`: the path from the URL, e.g. "src/MainScreen.tsx". `exportName`: the export of the screen, e.g. "default", "MainScreen" */
 export interface EditScreen {
     id: string;
     exportName: string;
-    screen: ComponentType;
+    screen: ScreenType;
 }
 
 export const EDIT_SCREEN_FILE_PARAM = "editScreenFile";
@@ -62,7 +67,7 @@ export async function loadEditScreen(id: string, comp: string | null | undefined
         throw new Error(`The module of "${id}" doesn't export "${comp}"`);
     }
     const screen = module[comp];
-    // A function component or a class component. Not (yet) supported: `memo()`, `forwardRef()` (objects)
+    // A function component, a class component or a `RadComponent` class. Not (yet) supported: `memo()`, `forwardRef()` (objects)
     if (typeof screen !== "function") {
         throw new Error(`The export "${comp}" of the module of "${id}" is not a component (function or class)`);
     }

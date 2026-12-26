@@ -6,6 +6,7 @@ import { EDITOR_HOST_PROTOCOL, type HostToRuntimeMessage, type RuntimeLayoutEnde
 import { RTB_MANTINE_TEMPLATE_CATEGORIES } from "./support/rtbMantineTemplates.ts";
 
 export let test_feature_LC_demo_links: any;
+export let test_feature_LC_rad_component: any;
 export let test_feature_M_moveable: any;
 export let test_feature_M_illegal: any;
 export let test_feature_ERR_missing_comp: any;
@@ -93,6 +94,33 @@ test.describe("ERP_EditorRuntimePart", () => {
                 await page.goto(APP + href);
                 await expectScreenLoaded(page);
             });
+        }
+    });
+
+    /**
+     * ## GWT
+     *
+     * * GIVEN `ScreenRadUi`, a subclass of `RadComponent`, in a host page; its `Button2` has no field in the class
+     * * WHEN it's opened in editor mode
+     * * THEN mode `radEditor`; its elements are targets, no error
+     * * WHEN click on `Button2`; then on `Button1`
+     * * THEN the page reports them, by name
+     */
+    test_feature_LC_rad_component = test("feature_LC_load_component: RadComponent", async ({ page }) => {
+        new ERP_EditorRuntimePartTad().feature_LC_load_component();
+        // WHEN
+        const { frame, received } = await openInHost(page, "?editScreenFile=src/screens/ScreenRad.ui.tsx&editScreenComp=ScreenRadUi");
+        const lastIds = async () => (await received()).filter(m => m.type === "selectionChanged").map(m => m.ids).at(-1);
+        // THEN
+        await expect.poll(received).toEqual([READY, { protocol: EDITOR_HOST_PROTOCOL, type: "modeChanged", mode: "radEditor" }]);
+        await expect(frame.locator(`.${TARGET_CLASS}`)).toHaveText(["Button1", "Button2"]);
+        await expect(frame.locator(`pre[style*="color: red"]`)).toHaveCount(0);
+
+        for (const name of ["Button2", "Button1"]) {
+            // WHEN
+            await frame.locator(`.${TARGET_CLASS}`).filter({ hasText: name }).click();
+            // THEN
+            await expect.poll(lastIds).toEqual([name]);
         }
     });
 

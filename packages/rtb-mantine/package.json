@@ -22,8 +22,7 @@
     },
     "vendorBundle": {
         "assets": [
-            "@mantine/core/styles.css",
-            "@mantine/charts/styles.css"
+            "@mantine/core/styles.css"
         ]
     }
 }

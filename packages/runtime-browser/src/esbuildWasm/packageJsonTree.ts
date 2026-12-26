@@ -5,7 +5,7 @@
 // They're NOT bundled, wherever they come from: they're imported via the import map (node_modules mode: from our server; CDN mode:
 // from the CDN, see `CdnProvider.packageDirUrl()`). So their .ts / .tsx are transpiled by the SW => "@keepSource" works (CDN: w/
 // jsDelivr, which serves the raw files; not w/ esm.sh).
-// The other deps (third party, e.g. react, @mantine/core) => bundled.
+// The other deps (third party, e.g. react, @mantine/core) => bundled. Except `@types/*` => ignored.
 //
 // E.g. app -> `"@famiprog/rtb-mantine": "^0.1.0"` -> `"@famiprog/rtb-react": "^0.1.0"` -> react, react-dom: the app declares only
 // @famiprog/rtb-mantine; react, react-dom, @mantine/core and the `vendorBundle` of each come from the tree.
@@ -22,7 +22,7 @@
 //
 // Isomorphic (Node + browser): the files are read via `fetch`.
 import type { CdnFetch, CdnProvider, Versions } from "./CdnProvider.ts";
-import type { VendorPackageJson } from "./vendorPackageJson.ts";
+import { isTypesOnly, type VendorPackageJson } from "./vendorPackageJson.ts";
 
 /** What we read in a package.json of the tree. */
 export interface TreePackageJson {
@@ -90,6 +90,7 @@ export async function resolvePackageJsonTree(packageJsonUrl: string, fetch: CdnF
         for (const { url, name, npm, json } of level) {
             const who = name || "the app";
             for (const [dep, spec] of Object.entries(json.dependencies ?? {})) {
+                if (isTypesOnly(dep)) continue;
                 if (/^[a-z][a-z0-9+.-]*:/i.test(spec) || spec.includes("/")) {
                     // e.g. link:, file:, github:, git+https:, npm: (alias), "org/repo"
                     throw new Error(`${who}: dependency "${dep}": "${spec}" is not supported; only semver ranges`);

@@ -18,6 +18,8 @@ test.describe("vendorPackageJson", () => {
         new ESW_EsbuildWasmTad().feature_M_main();
         expect(specifiersOf(PACKAGE_JSON)).toEqual(["react", "@mantine/core", "react/jsx-runtime"]);
         expect(specifiersOf({ dependencies: { react: "^19" } })).toEqual(["react"]);
+        // types only => nothing to bundle
+        expect(specifiersOf({ dependencies: { "react": "^19", "@types/react": "^19" } })).toEqual(["react"]);
     });
 
     test_assetsOf = test("assetsOf()", () => {

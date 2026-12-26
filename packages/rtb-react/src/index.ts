@@ -7,3 +7,5 @@ export * from "./editorRuntimePart/MoveResizeLayer.ts";
 export * from "./editorRuntimePart/MoveableSelectoLayer.tsx";
 export * from "./editorRuntimePart/runtimeToHostProtocol.ts";
 export * from "./RadComponent.tsx";
+export * from "./utils/Timer.ts";
+export * from "./utils/FamiProgUtils.ts";

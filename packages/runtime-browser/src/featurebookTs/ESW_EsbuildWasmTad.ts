@@ -1,5 +1,5 @@
 import type { test_feature_IMO_e2e, test_feature_IMO_npm_e2e, test_feature_M_main_e2e, test_feature_UBC_e2e } from "../../test/ESW_EsbuildWasm.test";
-import type { test_entryOf, test_resolvePackageJsonTree, test_resolvePackageJsonTree_npm, test_resolvePackageJsonTree_order, test_resolvePackageJsonTree_ranges, test_resolvePackageJsonTree_unsupported, test_resolvePackageJsonTree_nodeModules, test_resolvePackageJsonTree_nodeModules_optIn } from "../../test/packageJsonTree.test";
+import type { test_entryOf, test_resolvePackageJsonTree, test_resolvePackageJsonTree_npm, test_resolvePackageJsonTree_order, test_resolvePackageJsonTree_types, test_resolvePackageJsonTree_ranges, test_resolvePackageJsonTree_unsupported, test_resolvePackageJsonTree_nodeModules, test_resolvePackageJsonTree_nodeModules_optIn } from "../../test/packageJsonTree.test";
 import type { test_assetsOf, test_importMapOf, test_importMapOf_dirUrl_without_slash, test_specifiersOf } from "../../test/vendorPackageJson.test";
 import type { test_bundleVendor_cjs, test_bundleVendor_dedupe, test_bundleVendor_duplicates, test_bundleVendor_layout, test_bundleVendor_redirect, test_bundleVendor_retry, test_bundleVendor_esbuildOptions } from "../../test/bundleVendor.test";
 import type { test_cacheKeyOf } from "../../test/vendorBundleCache.test";
@@ -176,6 +176,8 @@ export class ESW_EsbuildWasmTad {
      * ## Remarks for clarity:
      * 
      * * **Third-party dependencies are not followed.** Their own dependencies are the bundler's job, through the CDN.
+     * * **`@types/*` are ignored:** they contain only types, so there's nothing to bundle. So a package w/ `.tsx` sources (e.g. `@famiprog/rtb-react`)
+     *   may have `@types/react` in its `dependencies`; then the projects that use it get the types as well (in the IDE).
      * * **Version conflicts:** when two packages ask for different ranges of the same dependency, the one declared closest to the app wins, and the other gives a warning. You get one React.
      * * **Import map only packages' own "import map only" dependencies:** they're also import map only, not bundled. Only their third-party dependencies are bundled.
      * 
@@ -242,6 +244,7 @@ export class ESW_EsbuildWasmTad {
         testedBy<typeof test_resolvePackageJsonTree>();
         testedBy<typeof test_resolvePackageJsonTree_ranges>();
         testedBy<typeof test_resolvePackageJsonTree_unsupported>();
+        testedBy<typeof test_resolvePackageJsonTree_types>();
         testedBy<typeof test_entryOf>();
         testedBy<typeof test_resolvePackageJsonTree_nodeModules>();
         testedBy<typeof test_resolvePackageJsonTree_nodeModules_optIn>();

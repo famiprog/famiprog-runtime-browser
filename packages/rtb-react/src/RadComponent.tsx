@@ -1,6 +1,9 @@
 import React, { ComponentProps, JSX, type JSXElementConstructor, type ReactElement } from "react";
 import { proxy, ref, useSnapshot } from "valtio";
 
+/** A subclass of `RadComponent`, w/o constructor args; e.g. a screen */
+export type RadComponentClass = new () => RadComponent<any>;
+
 export class RadComponent<P extends object = object> {
 
     static nextKey = 1;

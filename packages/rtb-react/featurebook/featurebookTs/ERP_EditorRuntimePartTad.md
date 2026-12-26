@@ -24,7 +24,10 @@ E.g. `?editScreenFile=src/MainScreen.tsx&editScreenComp=MyComp`
 Loads that file and that exported comp which can be:
 * a React component/function
 * a React component/class
-* 🟠 TODO a `RadComponent`
+* a subclass of `RadComponent` (the class, not an instance), e.g. `MyScreen1Ui` from `MyScreen1.ui.tsx`. It's instantiated; the JSX
+  that its constructor gives to `wrapJsxTree()` is shown, w/o being wrapped. Hence:
+  * a `data-compName` w/o field in the class (at normal run: an error) doesn't prevent the editing;
+  * the handlers of the screen don't work in the editor.
 </td></tr>
 </table>
 

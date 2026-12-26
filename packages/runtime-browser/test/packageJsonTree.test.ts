@@ -9,6 +9,7 @@ export let test_resolvePackageJsonTree_npm: any;
 export let test_resolvePackageJsonTree_ranges: any;
 export let test_resolvePackageJsonTree_order: any;
 export let test_resolvePackageJsonTree_unsupported: any;
+export let test_resolvePackageJsonTree_types: any;
 export let test_entryOf: any;
 export let test_resolvePackageJsonTree_nodeModules: any;
 export let test_resolvePackageJsonTree_nodeModules_optIn: any;
@@ -246,6 +247,27 @@ test.describe("packageJsonTree", () => {
 
         await expect(resolvePackageJsonTree(`${R}app/package.json`, fetch, cdn, "./node_modules/")).rejects.toThrow(
             `the app: dependency "missing" not found in node_modules (looked in: ${R}app/node_modules/missing/package.json)`);
+    });
+
+    /**
+     * ## GWT
+     *
+     * * GIVEN app -> `"react-base": "^0.1.0"` (import map only) -> react and `@types/react`
+     * * WHEN resolving the tree
+     * * THEN `@types/react` is ignored: not in the bundle, and not even asked for
+     */
+    test_resolvePackageJsonTree_types = test("resolvePackageJsonTree(): @types/* ignored", async () => {
+        new ESW_EsbuildWasmTad().feature_IMO_import_map_only_dependencies();
+        const { fetch, fetched } = fakeFetchJson({
+            [`${H}app/package.json`]: { dependencies: { "react-base": "^0.1.0" } },
+            [`${NPM}react-base@1.0.0/package.json`]: { dependencies: { "react": "^19.3.1", "@types/react": "^19.3.3" }, vendorBundle: {} },
+            ...thirdParty("react"),
+        });
+
+        const tree = await resolvePackageJsonTree(`${H}app/package.json`, fetch, cdn);
+
+        expect(tree.vendor.dependencies).toEqual({ react: "^19.3.1" });
+        expect(fetched.filter(u => u.includes("@types/"))).toEqual([]);
     });
 
     test_entryOf = test("entryOf(): exports (string, \".\", conditions), else main", () => {

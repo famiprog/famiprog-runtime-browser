@@ -1,6 +1,6 @@
-import { Children, cloneElement, Component, createRef, Fragment, isValidElement, memo, type ComponentClass, type ComponentType, type CSSProperties, type ReactNode } from "react";
+import { Children, cloneElement, Component, createRef, Fragment, isValidElement, memo, type ComponentClass, type ComponentType, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { EditScreen } from "./editScreen.ts";
+import type { EditScreen, ScreenType } from "./editScreen.ts";
 import {
     EDITOR_HOST_PROTOCOL, isEditorHostMessage, type EditorMode, type HostToRuntimeMessage, type MoveResizeBox, type RuntimeIllegalSelectAttempt,
     type RuntimeKeyDown, type RuntimeLayoutEnded, type RuntimeLayoutStarted, type RuntimeModeChanged, type RuntimeReady, type RuntimeSelectionChanged, type RuntimeToHostMessage
@@ -10,6 +10,7 @@ import type { LayoutChange, LayoutOperation, LayoutTarget, MoveResizeLayerProps 
 import { idsOf, illegalOf, targetsOf } from "./selectionIds.ts";
 import { RuntimeBrowserReact } from "../RuntimeBrowserReact.tsx";
 import { ErrorBoundary } from "../ErrorBoundary.tsx";
+import { RadComponent, type RadComponentClass } from "../RadComponent.tsx";
 
 /** On the container of the edited screen (or of its render error). Present => the screen was loaded */
 export const SCREEN_CLASS = "rtb-editor-screen";
@@ -20,8 +21,8 @@ export const TARGET_CLASS = "rtb-editor-target";
 /** The prop that holds the id of an element (cf. `ERP_EditorRuntimePartTad.feature_M_main`); read on the `ReactElement` */
 export const ID_PROP = "data-compName";
 
-/** How the edited screen is handled. For now only React components. Later: "radComponent" */
-export type ScreenMode = "reactComponent";
+/** How the edited screen is handled. `radComponent`: a subclass of `RadComponent`, cf. `EditorRuntimePart.jsxOfRadComponent()` */
+export type ScreenMode = "reactComponent" | "radComponent";
 
 export interface EditorRuntimePartProps {
     editScreen: EditScreen;
@@ -40,6 +41,10 @@ const FORWARDED_KEYS: ReadonlyArray<RuntimeKeyDown["key"]> = ["ArrowLeft", "Arro
 
 function isClassComponent(c: ComponentType): c is ComponentClass {
     return !!c.prototype?.isReactComponent;
+}
+
+function isRadComponentClass(c: ScreenType): c is RadComponentClass {
+    return c.prototype instanceof RadComponent;
 }
 
 function sameIds(a: readonly string[], b: readonly string[]) {
@@ -113,7 +118,7 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
      * The wrapper component of the screen: enriches the screen's output at each render of the screen (the output is new at each render).
      * Cached per screen: a new one = a new type => remount of the screen.
      */
-    private enriching?: { screen: ComponentType, component: ComponentType };
+    private enriching?: { screen: ScreenType, component: ComponentType };
 
     componentDidMount() {
         this.updateArea();
@@ -325,28 +330,48 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
         return RuntimeBrowserReact.renderError(error);
     }
 
-    protected screenMode(_screen: ComponentType): ScreenMode {
-        return "reactComponent";
+    protected screenMode(screen: ScreenType): ScreenMode {
+        return isRadComponentClass(screen) ? "radComponent" : "reactComponent";
     }
 
-    protected renderScreen(screen: ComponentType): ReactNode {
-        switch (this.screenMode(screen)) {
-            case "reactComponent":
-                const Enriching = this.enrichingComponent(screen);
-                return <Enriching />;
+    protected renderScreen(screen: ScreenType): ReactNode {
+        const Enriching = this.enrichingComponent(screen);
+        return <Enriching />;
+    }
+
+    /**
+     * The JSX that `screen` gives to `wrapJsxTree()` in its constructor, as is. Not wrapped, because:
+     * * the wrapped tree has neither `data-compName`, nor the `style` of the root on its `ReactElement`s => couldn't be enriched;
+     * * `wrapJsxTree()` throws if a `data-compName` has no field in the class. Here the screen should still be shown (e.g. just added).
+     *
+     * Consequence: the fields remain placeholders (no `propsValtio`), i.e. the handlers of the screen don't work in the editor.
+     */
+    protected jsxOfRadComponent(screen: RadComponentClass): ReactElement {
+        let jsx: ReactElement | undefined;
+        new class extends screen {
+            wrapJsxTree(reactElement: ReactElement) {
+                jsx ??= reactElement;
+            }
+        }();
+        if (!jsx) {
+            throw new Error(`The constructor of "${screen.name}" doesn't call wrapJsxTree()`);
         }
+        return jsx;
     }
 
     /**
      * Renders `screen` (the original function / class), then enriches what it returned, cf. `enrichRoot()`. `memo` => the screen is not
      * re-rendered when only the editor's state changes (e.g. the selection); its own re-renders (state, hooks) are still enriched.
      */
-    protected enrichingComponent(screen: ComponentType): ComponentType {
+    protected enrichingComponent(screen: ScreenType): ComponentType {
         if (this.enriching?.screen !== screen) {
             const editor = this;
             let component: ComponentType;
-            if (isClassComponent(screen)) {
-                component = class extends screen {
+            if (this.screenMode(screen) === "radComponent") {
+                // During the render => an error in the constructor of the screen: caught by the error boundary
+                component = () => editor.enrichRoot(editor.jsxOfRadComponent(screen as RadComponentClass));
+            } else if (isClassComponent(screen as ComponentType)) {
+                component = class extends (screen as ComponentClass) {
                     render() {
                         return editor.enrichRoot(super.render());
                     }
@@ -355,7 +380,7 @@ export class EditorRuntimePart extends Component<EditorRuntimePartProps, EditorR
                 // Called during the render of `component` => the hooks of the screen work
                 component = (props: object) => editor.enrichRoot((screen as (props: object) => ReactNode)(props));
             }
-            component.displayName = "Editor(" + (screen.displayName ?? screen.name) + ")";
+            component.displayName = "Editor(" + ((screen as ComponentType).displayName ?? screen.name) + ")";
             this.enriching = { screen, component: memo(component) };
         }
         return this.enriching.component;

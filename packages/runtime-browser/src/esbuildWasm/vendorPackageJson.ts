@@ -28,8 +28,13 @@ export interface VendorPackageJson {
     };
 }
 
+/** E.g. "@types/react": only .d.ts files, for the IDE / tsc; no JS => nothing to bundle (the CDN answers w/ 404) */
+export function isTypesOnly(dep: string): boolean {
+    return dep.startsWith("@types/");
+}
+
 export function specifiersOf(packageJson: VendorPackageJson): string[] {
-    return [...Object.keys(packageJson.dependencies), ...packageJson.vendorBundle?.extraSpecifiers ?? []];
+    return [...Object.keys(packageJson.dependencies).filter(dep => !isTypesOnly(dep)), ...packageJson.vendorBundle?.extraSpecifiers ?? []];
 }
 
 export function assetsOf(packageJson: VendorPackageJson): string[] {

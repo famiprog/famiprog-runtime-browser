@@ -1,6 +1,6 @@
 import { Scenario, testedBy } from "@famiprog/dummy-tad-annotations";
 import type {
-    test_feature_ERR_missing_comp, test_feature_ERR_render_error, test_feature_LC_demo_links, test_feature_M_absolute_wo_size, test_feature_M_host_selection,
+    test_feature_ERR_missing_comp, test_feature_ERR_render_error, test_feature_LC_demo_links, test_feature_LC_rad_component, test_feature_M_absolute_wo_size, test_feature_M_host_selection,
     test_feature_M_illegal, test_feature_M_layout_protocol, test_feature_M_mode, test_feature_M_moveable
 } from "../../test/ERP_EditorRuntimePart.test";
 import type { test_loadEditScreen_comp_required } from "../../test/editScreen.test";
@@ -15,11 +15,15 @@ export class ERP_EditorRuntimePartTad {
      * Loads that file and that exported comp which can be:
      * * a React component/function
      * * a React component/class
-     * * 🟠 TODO a `RadComponent`
+     * * a subclass of `RadComponent` (the class, not an instance), e.g. `MyScreen1Ui` from `MyScreen1.ui.tsx`. It's instantiated; the JSX
+     *   that its constructor gives to `wrapJsxTree()` is shown, w/o being wrapped. Hence:
+     *   * a `data-compName` w/o field in the class (at normal run: an error) doesn't prevent the editing;
+     *   * the handlers of the screen don't work in the editor.
      */
     @Scenario
     feature_LC_load_component() {
         testedBy<typeof test_feature_LC_demo_links>();
+        testedBy<typeof test_feature_LC_rad_component>();
         testedBy<typeof test_loadEditScreen_comp_required>();
     }
 

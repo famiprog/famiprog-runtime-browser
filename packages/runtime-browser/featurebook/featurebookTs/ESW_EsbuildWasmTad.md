@@ -177,6 +177,8 @@ is honored.
 ## Remarks for clarity:
 
 * **Third-party dependencies are not followed.** Their own dependencies are the bundler's job, through the CDN.
+* **`@types/*` are ignored:** they contain only types, so there's nothing to bundle. So a package w/ `.tsx` sources (e.g. `@famiprog/rtb-react`)
+  may have `@types/react` in its `dependencies`; then the projects that use it get the types as well (in the IDE).
 * **Version conflicts:** when two packages ask for different ranges of the same dependency, the one declared closest to the app wins, and the other gives a warning. You get one React.
 * **Import map only packages' own "import map only" dependencies:** they're also import map only, not bundled. Only their third-party dependencies are bundled.
 
