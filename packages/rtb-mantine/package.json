@@ -1,8 +1,15 @@
 {
     "name": "@famiprog/rtb-mantine",
     "version": "0.1.0",
-    "private": true,
+    "license": "AGPL-3.0-only",
+    "publishConfig": {
+        "access": "public"
+    },
     "type": "module",
+    "files": [
+        "src",
+        "!src/featurebookTs"
+    ],
     "exports": {
         ".": "./src/index.ts"
     },

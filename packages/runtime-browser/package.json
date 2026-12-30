@@ -2,8 +2,14 @@
     "name": "@famiprog/runtime-browser",
     "version": "0.1.0",
     "license": "AGPL-3.0-only",
-    "private": true,
+    "publishConfig": {
+        "access": "public"
+    },
     "type": "module",
+    "files": [
+        "src",
+        "!src/featurebookTs"
+    ],
     "scripts": {
         "test": "playwright test",
         "generate-featurebook-ts": "generate-featurebook-ts src/featurebookTs/root.ts",

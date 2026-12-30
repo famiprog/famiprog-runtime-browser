@@ -1,8 +1,15 @@
 {
     "name": "@famiprog/rtb-react",
     "version": "0.1.0",
-    "private": true,
+    "license": "AGPL-3.0-only",
+    "publishConfig": {
+        "access": "public"
+    },
     "type": "module",
+    "files": [
+        "src",
+        "!src/featurebookTs"
+    ],
     "exports": {
         ".": "./src/index.ts",
         "./runtimeToHostProtocol": "./src/editorRuntimePart/runtimeToHostProtocol.ts"
@@ -14,6 +21,7 @@
     "dependencies": {
         "react": "^19.3.1",
         "react-dom": "^19.3.0",
+        "@types/json-schema": "^7.0.15",
         "@types/react": "^19.3.3",
         "@types/react-dom": "^19.3.0",
         "react-moveable": "^0.56.0",
@@ -21,8 +29,7 @@
         "valtio": "^2.3.2"
     },
     "devDependencies": {
-        "@playwright/test": "^1.65.2",
-        "@types/json-schema": "^7.0.15"
+        "@playwright/test": "^1.65.2"
     },
     "vendorBundle": {
         "extraSpecifiers": [
