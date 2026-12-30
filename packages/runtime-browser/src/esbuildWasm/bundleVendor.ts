@@ -122,10 +122,11 @@ export async function bundleVendor({
         setup(b) {
             b.onResolve({ filter: /^https?:\/\// }, args => dedupe(args.path, args.importer));
             b.onResolve({ filter: /.*/, namespace: "cdn" }, args => dedupe(cdn.resolve(args.path, finalUrls.get(args.importer) ?? args.importer), args.importer));
-            b.onLoad({ filter: /.*/, namespace: "cdn" }, async args => ({
-                contents: await (await get(args.path)).text(),
-                loader: loaderFor(args.path),
-            }));
+            b.onLoad({ filter: /.*/, namespace: "cdn" }, async args => {
+                const contents = await (await get(args.path)).text();
+                const loader = loaderFor(args.path);
+                return { contents: loader === "js" ? cdn.fixCode?.(contents) ?? contents : contents, loader };
+            });
         },
     };
 

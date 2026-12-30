@@ -33,6 +33,8 @@ export interface CdnProvider {
     packageUrl(url: string): PackageUrl | undefined;
     /** E.g. ("react", "^19") => "19.3.1". May use `fetch` (an API, a redirect). */
     resolveVersion(name: string, range: string, fetch: CdnFetch): Promise<string>;
+    /** Fixes the JS code served by the CDN, before esbuild parses it. Not given => used as is */
+    fixCode?(code: string): string;
 
     // "Import map only" npm packages (see packageJsonTree.ts): NOT bundled, but imported from the CDN, via the import map
 

@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import * as esbuild from "esbuild-wasm";
 import { bundleVendor } from "../src/esbuildWasm/bundleVendor.ts";
 import { esmShCdn } from "../src/esbuildWasm/cdnEsmSh.ts";
+import { jsDelivrCdn } from "../src/esbuildWasm/cdnJsDelivr.ts";
 import { ESW_EsbuildWasmTad } from "../src/featurebookTs/ESW_EsbuildWasmTad";
 import { countEvaluation, evaluations, fakeCdn, paths, text, writeBundle } from "./fakeCdn";
 
@@ -10,6 +11,7 @@ export let test_bundleVendor_redirect: any;
 export let test_bundleVendor_duplicates: any;
 export let test_bundleVendor_dedupe: any;
 export let test_bundleVendor_cjs: any;
+export let test_bundleVendor_jsonImportAttributes: any;
 export let test_bundleVendor_retry: any;
 export let test_bundleVendor_esbuildOptions: any;
 
@@ -121,6 +123,22 @@ test.describe("bundleVendor", () => {
         const result = await bundleVendor({ esbuild, cdn: esmShCdn({ versions: {}, origin: ESM }), specifiers: ["legacy"], fetch: cdn.fetch });
 
         expect((await writeBundle(result)("legacy.js")).answer).toBe(42);
+    });
+
+    test_bundleVendor_jsonImportAttributes = test("bundleVendor(): jsDelivr: .json served as JS, but imported as JSON", async () => {
+        new ESW_EsbuildWasmTad().feature_CDN_providers();
+        const NPM = "https://cdn.jsdelivr.net/npm";
+        const cdn = fakeCdn({
+            "https://data.jsdelivr.com/v1/packages/npm/lib/resolved?specifier=^1": `{ "version": "1.0.0" }`,
+            // the syntaxes: `assert` (what jsDelivr gives) and `with`; static and dynamic
+            [`${NPM}/lib@1.0.0/+esm`]: `import*as a from"/npm/data@1.0.0/a.json/+esm"assert{type:"json"};import * as b from "/npm/data@1.0.0/b.json/+esm" with { type: "json" };`
+                + `export const load=async()=>[a,b,await import("/npm/data@1.0.0/c.json/+esm",{assert:{type:"json"}}),await import("/npm/data@1.0.0/d.json/+esm", { with: { type: "json" } })].map(j=>j.name).join("+");`,
+            ...Object.fromEntries(["a", "b", "c", "d"].map(name => [`${NPM}/data@1.0.0/${name}.json/+esm`, `export const name = "${name}"; export default { name };`])),
+        });
+
+        const result = await bundleVendor({ esbuild, cdn: jsDelivrCdn({ versions: { lib: "^1" } }), specifiers: ["lib"], fetch: cdn.fetch });
+
+        expect(await (await writeBundle(result)("lib.js")).load()).toBe("a+b+c+d");
     });
 
     test_bundleVendor_esbuildOptions = test("bundleVendor(): esbuildOptions over the defaults; the layout options ignored", async () => {

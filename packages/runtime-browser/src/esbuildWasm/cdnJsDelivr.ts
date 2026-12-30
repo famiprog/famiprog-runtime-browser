@@ -59,5 +59,16 @@ export function jsDelivrCdn({ versions, origin = "https://cdn.jsdelivr.net", dat
         // the raw files, as published (e.g. .ts) => transpiled by our SW => "@keepSource" works; bare imports untouched
         packageDirUrl: async (name, range, fetch) => `${origin}/npm/${name}@${await resolveVersion(name, range, fetch)}/`,
         importMapOnlyModuleUrl: fileUrl => fileUrl,
+        fixCode: withoutJsonImportAttributes,
     };
+}
+
+/**
+ * jsDelivr serves the .json files as JS ("/npm/lib@1.0.0/data.json/+esm"), but the imports of them still say it's JSON, e.g.
+ * `import("/npm/lib@1.0.0/data.json/+esm",{assert:{type:"json"}})` (e.g. in esptool-js) => esbuild: 'was loaded with the "js" loader'.
+ * Hence we remove the attribute. Both syntaxes (`with`; the old one: `assert`), for dynamic and static imports.
+ */
+function withoutJsonImportAttributes(code: string): string {
+    const attributes = String.raw`\{\s*type\s*:\s*["']json["']\s*\}`;
+    return code.replace(new RegExp(String.raw`(/\+esm["'])\s*(?:,\s*\{\s*(?:with|assert)\s*:\s*${attributes}\s*\}|(?:with|assert)\s*${attributes})`, "g"), "$1");
 }

@@ -1,7 +1,7 @@
 import type { test_feature_IMO_e2e, test_feature_IMO_npm_e2e, test_feature_M_main_e2e, test_feature_UBC_e2e } from "../../test/ESW_EsbuildWasm.test";
 import type { test_entryOf, test_resolvePackageJsonTree, test_resolvePackageJsonTree_npm, test_resolvePackageJsonTree_order, test_resolvePackageJsonTree_types, test_resolvePackageJsonTree_ranges, test_resolvePackageJsonTree_unsupported, test_resolvePackageJsonTree_nodeModules, test_resolvePackageJsonTree_nodeModules_optIn } from "../../test/packageJsonTree.test";
 import type { test_assetsOf, test_importMapOf, test_importMapOf_dirUrl_without_slash, test_specifiersOf } from "../../test/vendorPackageJson.test";
-import type { test_bundleVendor_cjs, test_bundleVendor_dedupe, test_bundleVendor_duplicates, test_bundleVendor_layout, test_bundleVendor_redirect, test_bundleVendor_retry, test_bundleVendor_esbuildOptions } from "../../test/bundleVendor.test";
+import type { test_bundleVendor_cjs, test_bundleVendor_dedupe, test_bundleVendor_duplicates, test_bundleVendor_jsonImportAttributes, test_bundleVendor_layout, test_bundleVendor_redirect, test_bundleVendor_retry, test_bundleVendor_esbuildOptions } from "../../test/bundleVendor.test";
 import type { test_cacheKeyOf } from "../../test/vendorBundleCache.test";
 import type { test_vendorImportMap, test_vendorImportMap_nothing_stored } from "../../test/vendorImportMap.test";
 import type { test_jsDelivrCdn_assetUrl, test_jsDelivrCdn_dedupe, test_jsDelivrCdn_moduleUrl, test_jsDelivrCdn_moduleUrl_no_version, test_jsDelivrCdn_packageDirUrl } from "../../test/cdnJsDelivr.test";
@@ -98,6 +98,7 @@ export class ESW_EsbuildWasmTad {
     @Scenario
     feature_CDN_providers() {
         testedBy<typeof test_bundleVendor_dedupe>();
+        testedBy<typeof test_bundleVendor_jsonImportAttributes>();
         testedBy<typeof test_jsDelivrCdn_dedupe>();
         testedBy<typeof test_feature_M_main_e2e>();
         testedBy<typeof test_jsDelivrCdn_moduleUrl>();
