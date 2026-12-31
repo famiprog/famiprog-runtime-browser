@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8" />
+    <title>feature_CF_custom_format</title>
+</head>
+
+<body>
+    <div data-testid="status"></div>
+    <script type="module">
+        import { ensureSwInstalledAndRun } from "../../../src/serviceWorker/serviceWorkerBoot.js";
+        await ensureSwInstalledAndRun(() => document.querySelector("[data-testid=status]").textContent = "ready");
+    </script>
+</body>
+
+</html>

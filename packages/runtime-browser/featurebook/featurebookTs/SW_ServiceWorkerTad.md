@@ -5,6 +5,8 @@ Go to [Featurebook > Index](../FEATUREBOOK.md)
 
 * [`@Scenario` `feature_BOOT()`](#feature_BOOT)
 * [`@Scenario` `feature_TR_transpile_TS_and_TSX()`](#feature_TR_transpile_TS_and_TSX)
+* [`@Scenario` `feature_CF_custom_format()`](#feature_CF_custom_format)
+* [`@Scenario` `feature_CF_MOD_custom_format_moddable()`](#feature_CF_MOD_custom_format_moddable)
 * [`@Scenario` `feature_KS_keep_source()`](#feature_KS_keep_source)
 
 ## Scenarios
@@ -71,6 +73,50 @@ yarn demo
 
 Fetch of files of type `*.ts` and `*.tsx` is intercepted. The original TS(X) content is transpiled. 
 Hence the browser can run the corresponding code.
+</td></tr>
+</table>
+
+<a id="feature_CF_custom_format"></a>
+<table>
+<tr><td> 
+
+`@Scenario` `feature_CF_custom_format()`<br />
+</td></tr>
+<tr><td>
+
+A request such as `...?format=moddable` can be intercepted by custom logic.
+
+E.g.: 
+
+```ts
+addCustomInterceptionForFormat("moddable", (request, url, swc) => {
+  // may use the swc lib that is given as param
+  // to transpile w/ other params
+  // and/or do other stuff
+  // returns a Response
+});
+```
+</td></tr>
+</table>
+
+<a id="feature_CF_MOD_custom_format_moddable"></a>
+<table>
+<tr><td> 
+
+`@Scenario` `feature_CF_MOD_custom_format_moddable()`<br />
+</td></tr>
+<tr><td>
+
+`fetch("some.ts?format=moddable")` => `{ original, code, map }`, or `{ original, error }` for a syntax error. 
+
+For files that are compiled for Moddable SDK to run on IoT devices.
+Hence, other transpilation config: modern JS (`esnext`), w/ source map, and w/o
+the additional `console.log`s. Also for `.tsx`; and for `.js`, to find its syntax errors.
+
+W/ `POST`: transpiles the text sent by the page, instead of a file from the server. E.g. for a file from a local folder, chosen by the user.
+
+In theory this is not a concern of this lib. The apps of type "moddable" should customize cf. `(CF)`. But for this,
+they'd need to do it at SW level `sw.js`, which would complicate the generation mechanic.
 </td></tr>
 </table>
 

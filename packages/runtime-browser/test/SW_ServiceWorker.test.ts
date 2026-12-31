@@ -3,6 +3,8 @@ import { SW_ServiceWorkerTad } from "../src/featurebookTs/SW_ServiceWorkerTad";
 import { expectHelloWorld, firstPageErrorOf } from "./testUtils";
 
 export let test_feature_TR_transpile_TS_and_TSX: any;
+export let test_feature_CF_custom_format: any;
+export let test_feature_CF_MOD_custom_format_moddable: any;
 export let test_feature_BOOT_stale_SW: any;
 export let test_feature_KS_keep_source: any;
 
@@ -61,6 +63,82 @@ test.describe("SW_ServiceWorker", () => {
         await expectHelloWorld(page, firstPageError);
         // THEN6
         expect(navigations).toBe(3);
+    });
+
+    /**
+     * ## GWT
+     *
+     * * GIVEN `fixtures/customFormat/`: its `sw.js` registers the format "test": it transpiles w/ the given `swc`, and
+     *   answers w/ JSON
+     * * WHEN the page fetches `hello.ts?format=test`
+     * * THEN1 it receives the answer of the callback
+     * * THEN2 other requests are not affected: w/o `format`, or w/ an unknown one => the default processing
+     */
+    test_feature_CF_custom_format = test("feature_CF_custom_format", async ({ page }) => {
+        new SW_ServiceWorkerTad().feature_CF_custom_format();
+        // GIVEN
+        await page.goto("/packages/runtime-browser/test/fixtures/customFormat/");
+        await expect(page.getByTestId("status")).toHaveText("ready", { timeout: 30_000 });
+        const get = (query: string) => page.evaluate(async url => (await fetch(url)).text(), `./hello.ts${query}`);
+
+        // WHEN
+        const result = JSON.parse(await get("?format=test"));
+
+        // THEN1
+        expect(result.path).toBe("/packages/runtime-browser/test/fixtures/customFormat/hello.ts");
+        expect(result.code).toContain("function hello(name) {");
+        // THEN2
+        for (const query of ["", "?format=unknown"]) expect(await get(query)).toContain("Serving file hello.ts");
+    });
+
+    /**
+     * ## GWT
+     *
+     * * GIVEN a correct `.ts` file; a `.ts` and a `.js` w/ a syntax error on line 2
+     * * WHEN the page fetches them w/ `?format=moddable`
+     * * THEN1 for the correct one: the original, the code (modern JS, w/o types, w/o the additional `console.log`s), the source map
+     * * THEN2 for the others: the original, and the error w/ its location
+     * * THEN3 a missing file => 404; a file that isn't a script => unchanged
+     * ---
+     * * WHEN4 the page sends (POST) the content of a file that isn't on the server
+     * * THEN4 same result as for a file from the server
+     */
+    test_feature_CF_MOD_custom_format_moddable = test("feature_CF_MOD_custom_format_moddable", async ({ page, context }) => {
+        new SW_ServiceWorkerTad().feature_CF_MOD_custom_format_moddable();
+        // GIVEN
+        const files: Record<string, string> = {
+            "ok.ts": "class A {\n    #x: number = 1;\n    get(): number { return this.#x; }\n}\nnew A();",
+            "bad.ts": "const a: number = 1;\nconst b = = 2;",
+            "bad.js": "const a = 1;\nconst b = = 2;",
+        };
+        for (const [name, body] of Object.entries(files)) {
+            await context.route(`**/demo/${name}?format=moddable`, route => route.fulfill({ contentType: "text/plain", body }));
+        }
+        await page.goto("/packages/runtime-browser/demo/");
+        await expectHelloWorld(page, firstPageErrorOf(page));
+        const get = (name: string) => page.evaluate(async url => (await fetch(url)).json(), `./${name}?format=moddable`);
+
+        // WHEN
+        const ok = await get("ok.ts");
+        // THEN1
+        expect(ok.original).toBe(files["ok.ts"]);
+        expect(ok.code).toContain("#x = 1;"); // modern JS; no types
+        expect(ok.code).not.toContain("console.");
+        expect(JSON.parse(ok.map)).toMatchObject({ version: 3, sources: ["ok.ts"] });
+
+        // THEN2
+        for (const name of ["bad.ts", "bad.js"]) {
+            expect(await get(name)).toEqual({ original: files[name], error: expect.stringContaining(`[${name}:2:`) });
+        }
+        // THEN3
+        expect(await page.evaluate(async () => (await fetch("./missing.ts?format=moddable")).status)).toBe(404);
+        expect(await page.evaluate(async () => (await fetch("./package.json?format=moddable")).json())).toHaveProperty("dependencies");
+
+        // WHEN4
+        const post = (name: string, body: string) => page.evaluate(async ([url, body]) => (await fetch(url, { method: "POST", body })).json(), [`./not-on-server/${name}?format=moddable`, body]);
+        // THEN4
+        expect(await post("ok.ts", files["ok.ts"])).toEqual(ok);
+        expect(await post("bad.ts", files["bad.ts"])).toEqual({ original: files["bad.ts"], error: expect.stringContaining("[bad.ts:2:") });
     });
 
     /**

@@ -1,4 +1,4 @@
-import type { test_feature_BOOT_stale_SW, test_feature_KS_keep_source, test_feature_TR_transpile_TS_and_TSX } from "../../test/SW_ServiceWorker.test";
+import type { test_feature_BOOT_stale_SW, test_feature_CF_custom_format, test_feature_CF_MOD_custom_format_moddable, test_feature_KS_keep_source, test_feature_TR_transpile_TS_and_TSX } from "../../test/SW_ServiceWorker.test";
 import { Scenario, testedBy } from "@famiprog/dummy-tad-annotations";
 
 export class SW_ServiceWorkerTad {
@@ -60,6 +60,42 @@ export class SW_ServiceWorkerTad {
     @Scenario
     feature_TR_transpile_TS_and_TSX() {
         testedBy<typeof test_feature_TR_transpile_TS_and_TSX>();
+    }
+
+    /**
+     * A request such as `...?format=moddable` can be intercepted by custom logic.
+     * 
+     * E.g.: 
+     * 
+     * ```ts
+     * addCustomInterceptionForFormat("moddable", (request, url, swc) => {
+     *   // may use the swc lib that is given as param
+     *   // to transpile w/ other params
+     *   // and/or do other stuff
+     *   // returns a Response
+     * });
+     * ```
+     */
+    @Scenario
+    feature_CF_custom_format() {
+        testedBy<typeof test_feature_CF_custom_format>();
+    }
+
+    /**
+     * `fetch("some.ts?format=moddable")` => `{ original, code, map }`, or `{ original, error }` for a syntax error. 
+     * 
+     * For files that are compiled for Moddable SDK to run on IoT devices.
+     * Hence, other transpilation config: modern JS (`esnext`), w/ source map, and w/o
+     * the additional `console.log`s. Also for `.tsx`; and for `.js`, to find its syntax errors.
+     * 
+     * W/ `POST`: transpiles the text sent by the page, instead of a file from the server. E.g. for a file from a local folder, chosen by the user.
+     * 
+     * In theory this is not a concern of this lib. The apps of type "moddable" should customize cf. `(CF)`. But for this,
+     * they'd need to do it at SW level `sw.js`, which would complicate the generation mechanic. 
+     */
+    @Scenario
+    feature_CF_MOD_custom_format_moddable() {
+        testedBy<typeof test_feature_CF_MOD_custom_format_moddable>();
     }
 
     /**

@@ -1,4 +1,5 @@
 import init, { parse, transform } from 'https://esm.sh/@swc/wasm-web';
+import { interceptModdable } from './formatModdable.js';
 import { keepSourceSuffix } from './keepSource.js';
 
 // Initialize SWC WASM once; all intercept calls await this promise.
@@ -8,6 +9,44 @@ const swcReady = init();
 // Must match src/esbuildWasm/vendorBundleCache.ts.
 export const VENDOR_CACHE_NAME = 'vendor-bundle-browser';
 export const VENDOR_DIR = 'vendor-bundle-browser';
+
+/**
+ * The SWC lib, already initialized; see https://swc.rs/docs/usage/wasm
+ * @typedef {{ parse: typeof parse; transform: typeof transform }} Swc
+ */
+
+/**
+ * @callback InterceptCallback
+ * @param {Request} request  the original request; usually the 1st step is `await fetch(request)`
+ * @param {URL} url  of the request, parsed; includes `?format=...` (and other params, if any)
+ * @param {Swc} swc
+ * @returns {Response | Promise<Response>}  what the page receives. If it throws: the `fetch()` of the page fails (network error)
+ */
+
+/** @type {Map<string, InterceptCallback>} */
+const customFormats = new Map();
+
+/**
+ * The requests w/ `?format=<format>` are answered by `interceptCallback`, instead of the default processing. For any file
+ * extension, but only for our origin (for other sites, e.g. a CDN, `format` may have another meaning).
+ *
+ * To be called in `sw.js`, before `run()`; not later / async: the browser stops and restarts the SW when it wants, and
+ * runs again only the top level code of `sw.js`.
+ *
+ * @param {string} format  e.g. `"moddable"`, for `some.ts?format=moddable`. If already registered (including by this lib): replaced
+ * @param {InterceptCallback} interceptCallback
+ * @example
+ * addCustomInterceptionForFormat('upper', async (request, url, swc) => {
+ *     const response = await fetch(request);
+ *     return response.ok ? new Response((await response.text()).toUpperCase()) : response;
+ * });
+ * run();
+ */
+export function addCustomInterceptionForFormat(format, interceptCallback) {
+    customFormats.set(format, interceptCallback);
+}
+
+addCustomInterceptionForFormat('moddable', interceptModdable);
 
 export function run() {
     // A new version (the browser detected a change in sw.js or its imports) takes over at once. W/o this, it would wait
@@ -20,8 +59,11 @@ export function run() {
 
 function handleFetch(event) {
     const url = new URL(event.request.url);
+    const customFormat = url.origin === self.location.origin && customFormats.get(url.searchParams.get('format'));
     if (url.origin === self.location.origin && url.pathname.includes(`/${VENDOR_DIR}/`)) {
         event.respondWith(respondFromVendorCache(event.request, url));
+    } else if (customFormat) {
+        event.respondWith(interceptCustomFormat(event.request, url, customFormat));
     } else if (shouldIntercept(url.pathname)) {
         event.respondWith(interceptTs(event.request, url));
     }
@@ -48,6 +90,12 @@ async function interceptTs(request, url) {
     return new Response(await transpile(url.pathname, original, url.href), {
         headers: { 'Content-Type': 'application/javascript' }
     });
+}
+
+/** @param {InterceptCallback} interceptCallback */
+async function interceptCustomFormat(request, url, interceptCallback) {
+    await swcReady;
+    return await interceptCallback(request, url, { parse, transform });
 }
 
 /**
